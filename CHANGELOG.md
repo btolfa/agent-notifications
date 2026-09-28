@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Windows: retained desktop callback generations and the installed cold-callback proof. The route stays disabled (`windowscallback.Qualified` is false) until the installed shipping callback evidence is accepted, so setup refuses the Windows local route and navigation status reports `unsupported_platform`.
+- macOS: click-to-focus and `notifyOnlyWhenUnfocused` work inside [Herdr](https://herdr.dev) panes. The plugin identifies the terminal hosting the Herdr client, checks whether the session's pane is the focused one, raises that terminal on click, then runs `herdr agent focus <pane>` to switch to the exact pane. No Accessibility or Screen Recording permission is needed.
 
 ### Changed
 - Windows: the private installer lock directory (owner-only DACL, no foreign write access) is part of the retained desktop callback and applies only once that callback is qualified. While it is gated off, the installer lock keeps its previous behaviour and existing installations are not refused over their lock directory permissions.

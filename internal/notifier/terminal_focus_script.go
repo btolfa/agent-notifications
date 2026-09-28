@@ -21,6 +21,15 @@ func buildFocusScript(bundleID, cwd string) string {
 }
 
 func buildFocusScriptWithOptions(bundleID, cwd, ghosttyTerminalID string) string {
+	// Herdr hides the host terminal from panes, so none of the bundle-ID paths
+	// below can identify it. Let Herdr itself switch to the originating pane and
+	// raise the host terminal first.
+	if herdrEnvironmentActive() {
+		if script := buildHerdrFocusScript(herdrHostTerminalBundleID(), herdrPaneID(), herdrBinaryPath(), herdrSocketPath()); script != "" {
+			return script
+		}
+	}
+
 	if isIterm2BundleID(bundleID) {
 		return buildIterm2FocusScript(cwd)
 	}
