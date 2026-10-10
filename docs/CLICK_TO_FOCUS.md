@@ -110,11 +110,10 @@ To find your terminal's bundle ID: `osascript -e 'id of app "YourTerminal"'`
 
 [Herdr](https://herdr.dev) runs each agent in its own pane and does not forward the outer terminal's identity into panes, so `TERM_PROGRAM` / `__CFBundleIdentifier` cannot see the host terminal. When a hook runs inside a Herdr pane (`HERDR_ENV=1`), the plugin instead:
 
-- reads the pane id from `$HERDR_PANE_ID`;
 - finds the terminal hosting the Herdr client by reading the client process environment, and checks that it is the frontmost app;
-- asks Herdr whether that pane is its focused pane.
+- reads Herdr's pane list and matches the focused pane to the session by the agent session id Herdr records for it (`$HERDR_PANE_ID` is only a fallback).
 
-Click-to-focus raises the host terminal, then runs `herdr agent focus <pane>`, so Herdr switches to the exact workspace, tab, and pane. Herdr's per-pane focus flag is server-wide and stays set while the terminal is in the background, which is why it is combined with the frontmost-app check: if the host terminal or the pane focus cannot be determined, the notification is shown. This needs no Accessibility or Screen Recording permission.
+Matching by session id matters for long-lived hosts such as opencode's shared `serve` daemon: it keeps the `$HERDR_PANE_ID` it started with even after that pane is gone, so trusting it would make the pane query fail and silence focus detection. Click-to-focus raises the host terminal, then runs `herdr agent focus <pane>` against the pane resolved the same way, so Herdr switches to the exact workspace, tab, and pane. Herdr's per-pane focus flag is server-wide and stays set while the terminal is in the background, which is why it is combined with the frontmost-app check: if the host terminal or the pane focus cannot be determined, the notification is shown. This needs no Accessibility or Screen Recording permission.
 
 ### Permissions
 

@@ -29,35 +29,121 @@ func TestHerdrEnvironmentActive(t *testing.T) {
 	}
 }
 
-func TestParseHerdrPaneFocused(t *testing.T) {
-	focusedJSON := `{"id":"cli:pane:current","result":{"pane":{"pane_id":"w1:p1","focused":true},"type":"pane_current"}}`
-	unfocusedJSON := `{"id":"cli:pane:current","result":{"pane":{"pane_id":"w1:p1","focused":false},"type":"pane_current"}}`
+func TestParseHerdrFocusedPane(t *testing.T) {
+	focusedJSON := `{"result":{"panes":[` +
+		`{"pane_id":"w1:p1","focused":false,"agent_session":{"value":"ses_a"}},` +
+		`{"pane_id":"w1:p2","focused":true,"agent_session":{"value":"ses_b"}}]}}`
+	noFocusJSON := `{"result":{"panes":[{"pane_id":"w1:p1","focused":false,"agent_session":{"value":"ses_a"}}]}}`
 
 	tests := []struct {
-		name    string
-		output  string
-		want    bool
-		wantErr bool
+		name        string
+		output      string
+		wantPaneID  string
+		wantSession string
+		wantErr     bool
 	}{
-		{name: "focused", output: focusedJSON, want: true},
-		{name: "unfocused", output: unfocusedJSON, want: false},
-		{name: "missing field defaults to unfocused", output: `{"result":{"pane":{}}}`, want: false},
+		{name: "returns the focused pane", output: focusedJSON, wantPaneID: "w1:p2", wantSession: "ses_b"},
+		{name: "empty when nothing is focused", output: noFocusJSON},
+		{name: "empty for an empty list", output: `{"result":{"panes":[]}}`},
 		{name: "malformed", output: `{"result":`, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := parseHerdrPaneFocused([]byte(tt.output))
+			got, err := parseHerdrFocusedPane([]byte(tt.output))
 			if tt.wantErr {
 				if err == nil {
-					t.Fatalf("parseHerdrPaneFocused(%q) expected error", tt.output)
+					t.Fatalf("parseHerdrFocusedPane(%q) expected error", tt.output)
 				}
 				return
 			}
 			if err != nil {
-				t.Fatalf("parseHerdrPaneFocused(%q) error: %v", tt.output, err)
+				t.Fatalf("parseHerdrFocusedPane(%q) error: %v", tt.output, err)
+			}
+			if got.PaneID != tt.wantPaneID || got.AgentSession != tt.wantSession {
+				t.Errorf("parseHerdrFocusedPane(%q) = %+v, want pane_id=%q session=%q", tt.output, got, tt.wantPaneID, tt.wantSession)
+			}
+		})
+	}
+}
+
+func TestParseHerdrPaneIDForSession(t *testing.T) {
+	list := `{"result":{"panes":[` +
+		`{"pane_id":"w1:p1","focused":false,"agent_session":{"value":"ses_a"}},` +
+		`{"pane_id":"w1:p2","focused":true,"agent_session":{"value":"ses_b"}}]}}`
+
+	tests := []struct {
+		name      string
+		sessionID string
+		want      string
+	}{
+		{name: "finds the matching pane", sessionID: "ses_a", want: "w1:p1"},
+		{name: "finds a focused pane too", sessionID: "ses_b", want: "w1:p2"},
+		{name: "empty for an unknown session", sessionID: "ses_missing"},
+		{name: "empty without a session id", sessionID: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := parseHerdrPaneIDForSession([]byte(list), tt.sessionID)
+			if err != nil {
+				t.Fatalf("parseHerdrPaneIDForSession(%q) error: %v", tt.sessionID, err)
 			}
 			if got != tt.want {
-				t.Errorf("parseHerdrPaneFocused(%q) = %v, want %v", tt.output, got, tt.want)
+				t.Errorf("parseHerdrPaneIDForSession(%q) = %q, want %q", tt.sessionID, got, tt.want)
+			}
+		})
+	}
+
+	t.Run("malformed", func(t *testing.T) {
+		if _, err := parseHerdrPaneIDForSession([]byte(`{"result":`), "ses_a"); err == nil {
+			t.Fatal("expected an error for malformed JSON")
+		}
+	})
+}
+
+func TestHerdrFocusedPaneMatches(t *testing.T) {
+	tests := []struct {
+		name      string
+		focused   herdrPaneIdentity
+		paneID    string
+		sessionID string
+		want      bool
+	}{
+		{
+			name:      "session id wins over a stale pane id",
+			focused:   herdrPaneIdentity{PaneID: "w1W:p1", AgentSession: "ses_live"},
+			paneID:    "w1R:p1",
+			sessionID: "ses_live",
+			want:      true,
+		},
+		{
+			name:    "pane id fallback when the session is unknown",
+			focused: herdrPaneIdentity{PaneID: "w1W:p1"},
+			paneID:  "w1W:p1",
+			want:    true,
+		},
+		{
+			name:      "no match for a different session",
+			focused:   herdrPaneIdentity{PaneID: "w1W:p1", AgentSession: "ses_other"},
+			paneID:    "w1R:p1",
+			sessionID: "ses_live",
+			want:      false,
+		},
+		{
+			name:      "no focused pane",
+			paneID:    "w1W:p1",
+			sessionID: "ses_live",
+			want:      false,
+		},
+		{
+			name:      "no hints at all",
+			sessionID: "ses_live",
+			want:      false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := herdrFocusedPaneMatches(tt.focused, tt.paneID, tt.sessionID); got != tt.want {
+				t.Errorf("herdrFocusedPaneMatches(%+v, %q, %q) = %v, want %v", tt.focused, tt.paneID, tt.sessionID, got, tt.want)
 			}
 		})
 	}

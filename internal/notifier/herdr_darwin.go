@@ -19,25 +19,27 @@ const herdrPaneFocusTimeout = 2 * time.Second
 
 // Seams so tests can stub Herdr process discovery and the pane query.
 var (
-	herdrClientBundleIDs = detectHerdrClientBundleIDs
-	herdrPaneFocusQuery  = herdrPaneFocused
+	herdrClientBundleIDs  = detectHerdrClientBundleIDs
+	herdrFocusedPaneQuery = herdrFocusedPane
 )
 
-// herdrTerminalHasFocus reports whether the Herdr pane running this session is
-// the one the user is looking at.
+// herdrTerminalHasFocus reports whether the Herdr pane running sessionID is the
+// one the user is looking at.
 //
 // Herdr's per-pane `focused` flag is server-global: it stays true for the last
 // focused pane even while the host terminal is in the background, so on its own
 // it is not OS focus. We therefore also require that a terminal which hosts a
-// Herdr client is the frontmost application. Any uncertainty - no resolvable
-// host terminal, an lsappinfo failure, or a failed pane query - returns false so
-// the caller still delivers the notification.
-func herdrTerminalHasFocus() bool {
-	paneID := herdrPaneID()
-	if paneID == "" {
-		return false
-	}
-
+// Herdr client is the frontmost application.
+//
+// The pane is attributed through the agent session Herdr reports rather than
+// the inherited HERDR_PANE_ID: a long-lived host process (notably opencode's
+// shared `serve` daemon) keeps the pane id it started with even after that pane
+// is gone, and `herdr pane current --current` then fails with pane_not_found.
+// The env pane id remains a fallback for panes whose agent session Herdr has
+// not recorded. Any uncertainty - no resolvable host terminal, an lsappinfo
+// failure, a failed pane query, or no matching pane - returns false so the
+// caller still delivers the notification.
+func herdrTerminalHasFocus(sessionID, _ string) bool {
 	hosts := herdrClientBundleIDs()
 	if len(hosts) == 0 {
 		logging.Debug("Herdr focus unknown: could not identify the host terminal")
@@ -52,12 +54,12 @@ func herdrTerminalHasFocus() bool {
 		return false
 	}
 
-	focused, err := herdrPaneFocusQuery(paneID)
+	focused, err := herdrFocusedPaneQuery()
 	if err != nil {
 		logging.Debug("Herdr focus unknown: pane query failed: %v", err)
 		return false
 	}
-	return focused
+	return herdrFocusedPaneMatches(focused, herdrPaneID(), sessionID)
 }
 
 // herdrHostTerminalBundleID returns the bundle ID of the terminal hosting a
@@ -86,16 +88,43 @@ func bundleIDInList(bundleID string, list []string) bool {
 	return false
 }
 
-// herdrPaneFocused asks the Herdr server whether paneID is the focused pane.
-func herdrPaneFocused(paneID string) (bool, error) {
+// herdrFocusedPane asks the Herdr server which pane is currently focused and
+// returns that pane's identity. It reads the pane list rather than
+// `herdr pane current --current`, because the latter resolves HERDR_PANE_ID
+// from the process environment and fails outright when that inherited id is
+// stale.
+func herdrFocusedPane() (herdrPaneIdentity, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), herdrPaneFocusTimeout)
 	defer cancel()
 
-	output, err := exec.CommandContext(ctx, herdrBinaryPath(), "pane", "current", "--current").Output()
+	output, err := exec.CommandContext(ctx, herdrBinaryPath(), "pane", "list").Output()
 	if err != nil {
-		return false, err
+		return herdrPaneIdentity{}, err
 	}
-	return parseHerdrPaneFocused(output)
+	return parseHerdrFocusedPane(output)
+}
+
+// herdrPaneIDForSession resolves the live pane id for an agent session from
+// Herdr's pane list. A long-lived host process can hold a stale HERDR_PANE_ID,
+// so click-to-focus must target the session's current pane instead. It returns
+// "" on any failure, letting callers fall back to the inherited pane id.
+func herdrPaneIDForSession(sessionID string) string {
+	if strings.TrimSpace(sessionID) == "" {
+		return ""
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), herdrPaneFocusTimeout)
+	defer cancel()
+
+	output, err := exec.CommandContext(ctx, herdrBinaryPath(), "pane", "list").Output()
+	if err != nil {
+		return ""
+	}
+	paneID, err := parseHerdrPaneIDForSession(output, sessionID)
+	if err != nil {
+		return ""
+	}
+	return paneID
 }
 
 // detectHerdrClientBundleIDs scans running Herdr clients and reads the outer

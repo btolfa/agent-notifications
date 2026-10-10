@@ -18,7 +18,7 @@ func TestSelectTerminalNotifierArgsDisabledSkipsMultiplexerDetection(t *testing.
 				detected = true
 				return []string{"-title", "Title", "-message", "Body", "-execute", "callback"}, mux
 			}
-			args := selectTerminalNotifierArgsWithDetector("Title", "Body", "com.apple.Terminal", "/tmp/project", "", false, cfg, detector)
+			args := selectTerminalNotifierArgsWithDetector("Title", "Body", "com.apple.Terminal", "/tmp/project", "", "", false, cfg, detector)
 			if detected {
 				t.Fatal("disabled click-to-focus called the multiplexer detector")
 			}
@@ -28,7 +28,7 @@ func TestSelectTerminalNotifierArgsDisabledSkipsMultiplexerDetection(t *testing.
 				}
 			}
 
-			args = selectTerminalNotifierArgsWithDetector("Title", "Body", "com.apple.Terminal", "/tmp/project", "", true, cfg, detector)
+			args = selectTerminalNotifierArgsWithDetector("Title", "Body", "com.apple.Terminal", "/tmp/project", "", "", true, cfg, detector)
 			if !detected {
 				t.Fatal("enabled click-to-focus did not try multiplexer detection")
 			}
@@ -46,7 +46,7 @@ func TestSelectTerminalNotifierArgsEnabledFallsBackAfterUnqualifiedMux(t *testin
 		detected = true
 		return nil, "tmux"
 	}
-	args := selectTerminalNotifierArgsWithDetector("Title", "Body", "com.apple.Terminal", "", "", true, cfg, detector)
+	args := selectTerminalNotifierArgsWithDetector("Title", "Body", "com.apple.Terminal", "", "", "", true, cfg, detector)
 	if !detected {
 		t.Fatal("enabled click-to-focus never tried the selected mux")
 	}
@@ -77,11 +77,11 @@ func TestSelectTerminalNotifierArgsGhosttyRequiresOrigin(t *testing.T) {
 		}
 	}
 	t.Run("missing bound id is banner only", func(t *testing.T) {
-		args := selectTerminalNotifierArgsWithDetector("Title", "Body", "com.mitchellh.ghostty", "/repo", "", true, cfg, noMux)
+		args := selectTerminalNotifierArgsWithDetector("Title", "Body", "com.mitchellh.ghostty", "/repo", "", "", true, cfg, noMux)
 		assertAction(t, args, false)
 	})
 	t.Run("bound id retains exact action", func(t *testing.T) {
-		args := selectTerminalNotifierArgsWithDetector("Title", "Body", "com.mitchellh.ghostty", "/repo", "term-42", true, cfg, noMux)
+		args := selectTerminalNotifierArgsWithDetector("Title", "Body", "com.mitchellh.ghostty", "/repo", "term-42", "", true, cfg, noMux)
 		assertAction(t, args, true)
 		found := false
 		for _, arg := range args {
@@ -99,7 +99,7 @@ func TestSelectTerminalNotifierArgsGhosttyRequiresOrigin(t *testing.T) {
 		detector := func(_, _, _ string, _ *config.Config) ([]string, string) {
 			return []string{"-title", "Title", "-message", "Body", "-execute", "verified-pane"}, "tmux"
 		}
-		args := selectTerminalNotifierArgsWithDetector("Title", "Body", "com.mitchellh.ghostty", "/repo", "", true, cfg, detector)
+		args := selectTerminalNotifierArgsWithDetector("Title", "Body", "com.mitchellh.ghostty", "/repo", "", "", true, cfg, detector)
 		assertAction(t, args, true)
 		if args[5] != "verified-pane" {
 			t.Fatalf("verified multiplexer action lost: %v", args)
@@ -111,7 +111,7 @@ func TestSelectTerminalNotifierArgsGhosttyRequiresOrigin(t *testing.T) {
 			called = true
 			return []string{"-execute", "wrong"}, "tmux"
 		}
-		args := selectTerminalNotifierArgsWithDetector("Title", "Body", "com.mitchellh.ghostty", "/repo", "term-42", false, cfg, detector)
+		args := selectTerminalNotifierArgsWithDetector("Title", "Body", "com.mitchellh.ghostty", "/repo", "term-42", "", false, cfg, detector)
 		assertAction(t, args, false)
 		if called {
 			t.Fatal("disabled focus invoked multiplexer detector")
@@ -130,7 +130,7 @@ func TestGhosttyRejectsUnboundTmuxActivePaneFallback(t *testing.T) {
 		called = true
 		return []string{"-title", "Title", "-message", "Body", "-execute", "wrong-active-pane"}, "tmux"
 	}
-	args := selectTerminalNotifierArgsWithDetector("Title", "Body", "com.mitchellh.ghostty", "/repo", "", true, cfg, detector)
+	args := selectTerminalNotifierArgsWithDetector("Title", "Body", "com.mitchellh.ghostty", "/repo", "", "", true, cfg, detector)
 	if called {
 		t.Fatal("unverified Ghostty tmux consulted the guessed active pane")
 	}
@@ -139,7 +139,7 @@ func TestGhosttyRejectsUnboundTmuxActivePaneFallback(t *testing.T) {
 			t.Fatalf("unverified origin installed a focus action: %v", args)
 		}
 	}
-	withID := selectTerminalNotifierArgsWithDetector("Title", "Body", "com.mitchellh.ghostty", "/repo", "term-17", true, cfg, detector)
+	withID := selectTerminalNotifierArgsWithDetector("Title", "Body", "com.mitchellh.ghostty", "/repo", "term-17", "", true, cfg, detector)
 	if called {
 		t.Fatal("exact Ghostty ID must not consult the guessed tmux pane")
 	}
@@ -170,7 +170,7 @@ func TestGhosttyExactCallbackConstructionNeverDegradesToActivate(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			args := selectTerminalNotifierArgsWithDetector(
-				"Title", "Body", "com.mitchellh.ghostty", tc.cwd, tc.id, true, cfg, noMux,
+				"Title", "Body", "com.mitchellh.ghostty", tc.cwd, tc.id, "", true, cfg, noMux,
 			)
 			hasExecute := false
 			for _, v := range args {
@@ -196,7 +196,7 @@ func TestGhosttyExactCallbackConstructionNeverDegradesToActivate(t *testing.T) {
 	t.Setenv("TMUX", "/tmp/test-tmux.sock,2,0")
 	t.Setenv("TMUX_PANE", "")
 	args := selectTerminalNotifierArgsWithDetector(
-		"Title", "Body", "com.mitchellh.ghostty", "", "term-17", true, cfg,
+		"Title", "Body", "com.mitchellh.ghostty", "", "term-17", "", true, cfg,
 		func(_, _, _ string, _ *config.Config) ([]string, string) {
 			t.Fatal("unverified tmux fallback must not be queried")
 			return nil, ""
@@ -217,7 +217,7 @@ func TestGhosttyRejectsMalformedTmuxPaneID(t *testing.T) {
 			t.Setenv("TMUX_PANE", pane)
 			called := false
 			args := selectTerminalNotifierArgsWithDetector(
-				"Title", "Body", "com.mitchellh.ghostty", "/repo", "", true, cfg,
+				"Title", "Body", "com.mitchellh.ghostty", "/repo", "", "", true, cfg,
 				func(_, _, _ string, _ *config.Config) ([]string, string) {
 					called = true
 					return []string{"-execute", "guessed-pane"}, "tmux"

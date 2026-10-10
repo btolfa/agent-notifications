@@ -90,21 +90,24 @@ func TestBundleIDFromPSEnv(t *testing.T) {
 }
 
 // stubHerdrFocus installs deterministic focus seams for the duration of a test.
-func stubHerdrFocus(t *testing.T, hosts []string, front string, frontOK bool, focused bool, queryErr error) {
+func stubHerdrFocus(t *testing.T, hosts []string, front string, frontOK bool, focused herdrPaneIdentity, queryErr error) {
 	t.Helper()
 
 	restoreHosts := herdrClientBundleIDs
-	restoreQuery := herdrPaneFocusQuery
+	restoreQuery := herdrFocusedPaneQuery
 	restoreFront := frontmostBundleID
+	restoreSession := herdrPaneIDForSessionQuery
 	t.Cleanup(func() {
 		herdrClientBundleIDs = restoreHosts
-		herdrPaneFocusQuery = restoreQuery
+		herdrFocusedPaneQuery = restoreQuery
 		frontmostBundleID = restoreFront
+		herdrPaneIDForSessionQuery = restoreSession
 	})
 
 	herdrClientBundleIDs = func() []string { return hosts }
-	herdrPaneFocusQuery = func(string) (bool, error) { return focused, queryErr }
+	herdrFocusedPaneQuery = func() (herdrPaneIdentity, error) { return focused, queryErr }
 	frontmostBundleID = func() (string, bool) { return front, frontOK }
+	herdrPaneIDForSessionQuery = func(string) string { return "" }
 }
 
 func TestHerdrTerminalHasFocus(t *testing.T) {
@@ -112,81 +115,88 @@ func TestHerdrTerminalHasFocus(t *testing.T) {
 	t.Setenv(herdrPaneIDEnv, "w1:p1")
 	t.Setenv(herdrBinPathEnv, "/opt/homebrew/opt/herdr/bin/herdr")
 
+	const session = "ses_live"
+	hosts := []string{"com.mitchellh.ghostty"}
+	ghosttyFront := "com.mitchellh.ghostty"
+
 	t.Run("focused when host terminal frontmost and pane focused", func(t *testing.T) {
-		stubHerdrFocus(t, []string{"com.mitchellh.ghostty"}, "com.mitchellh.ghostty", true, true, nil)
-		if !herdrTerminalHasFocus() {
+		stubHerdrFocus(t, hosts, ghosttyFront, true, herdrPaneIdentity{PaneID: "w1:p1", AgentSession: session}, nil)
+		if !herdrTerminalHasFocus(session, "/some/project") {
 			t.Error("expected focus when the host terminal is frontmost and the pane is focused")
 		}
 	})
 
 	t.Run("case-insensitive bundle match", func(t *testing.T) {
-		stubHerdrFocus(t, []string{"com.mitchellh.ghostty"}, "COM.MITCHELLH.GHOSTTY", true, true, nil)
-		if !herdrTerminalHasFocus() {
+		stubHerdrFocus(t, hosts, "COM.MITCHELLH.GHOSTTY", true, herdrPaneIdentity{PaneID: "w1:p1", AgentSession: session}, nil)
+		if !herdrTerminalHasFocus(session, "/some/project") {
 			t.Error("expected a case-insensitive host bundle match")
 		}
 	})
 
 	t.Run("not focused when another app is frontmost", func(t *testing.T) {
-		stubHerdrFocus(t, []string{"com.mitchellh.ghostty"}, "com.google.Chrome", true, true, nil)
-		if herdrTerminalHasFocus() {
+		stubHerdrFocus(t, hosts, "com.google.Chrome", true, herdrPaneIdentity{PaneID: "w1:p1", AgentSession: session}, nil)
+		if herdrTerminalHasFocus(session, "/some/project") {
 			t.Error("expected no focus when a different app is frontmost")
 		}
 	})
 
-	t.Run("not focused when the pane is not the focused pane", func(t *testing.T) {
-		stubHerdrFocus(t, []string{"com.mitchellh.ghostty"}, "com.mitchellh.ghostty", true, false, nil)
-		if herdrTerminalHasFocus() {
-			t.Error("expected no focus when the pane itself is not focused")
+	t.Run("not focused when a different pane is focused", func(t *testing.T) {
+		stubHerdrFocus(t, hosts, ghosttyFront, true, herdrPaneIdentity{PaneID: "w2:p9", AgentSession: "ses_other"}, nil)
+		if herdrTerminalHasFocus(session, "/some/project") {
+			t.Error("expected no focus when another session's pane is focused")
+		}
+	})
+
+	// Regression: opencode's long-lived `serve` daemon keeps the HERDR_PANE_ID
+	// it started with, which can point at a pane that no longer exists. Focus
+	// must still resolve through the session Herdr reports for the focused pane.
+	t.Run("focused via session despite a stale inherited pane id", func(t *testing.T) {
+		t.Setenv(herdrPaneIDEnv, "w9Z:p99")
+		stubHerdrFocus(t, hosts, ghosttyFront, true, herdrPaneIdentity{PaneID: "w1W:p1", AgentSession: session}, nil)
+		if !herdrTerminalHasFocus(session, "/some/project") {
+			t.Error("expected focus to resolve through the agent session when the inherited pane id is stale")
 		}
 	})
 
 	t.Run("unknown host terminal notifies", func(t *testing.T) {
-		stubHerdrFocus(t, nil, "com.mitchellh.ghostty", true, true, nil)
-		if herdrTerminalHasFocus() {
+		stubHerdrFocus(t, nil, ghosttyFront, true, herdrPaneIdentity{PaneID: "w1:p1", AgentSession: session}, nil)
+		if herdrTerminalHasFocus(session, "/some/project") {
 			t.Error("expected no focus (deliver) when the host terminal cannot be identified")
 		}
 	})
 
 	t.Run("frontmost query failure notifies", func(t *testing.T) {
-		stubHerdrFocus(t, []string{"com.mitchellh.ghostty"}, "", false, true, nil)
-		if herdrTerminalHasFocus() {
+		stubHerdrFocus(t, hosts, "", false, herdrPaneIdentity{PaneID: "w1:p1", AgentSession: session}, nil)
+		if herdrTerminalHasFocus(session, "/some/project") {
 			t.Error("expected no focus (deliver) when the frontmost query fails")
 		}
 	})
 
 	t.Run("pane query failure notifies", func(t *testing.T) {
-		stubHerdrFocus(t, []string{"com.mitchellh.ghostty"}, "com.mitchellh.ghostty", true, true, errors.New("timeout"))
-		if herdrTerminalHasFocus() {
+		stubHerdrFocus(t, hosts, ghosttyFront, true, herdrPaneIdentity{}, errors.New("timeout"))
+		if herdrTerminalHasFocus(session, "/some/project") {
 			t.Error("expected no focus (deliver) when the pane query fails")
-		}
-	})
-
-	t.Run("no pane id notifies", func(t *testing.T) {
-		t.Setenv(herdrPaneIDEnv, "")
-		stubHerdrFocus(t, []string{"com.mitchellh.ghostty"}, "com.mitchellh.ghostty", true, true, nil)
-		if herdrTerminalHasFocus() {
-			t.Error("expected no focus (deliver) without a pane id")
 		}
 	})
 }
 
 func TestHerdrHostTerminalBundleID(t *testing.T) {
 	t.Run("prefers the frontmost known host", func(t *testing.T) {
-		stubHerdrFocus(t, []string{"com.mitchellh.ghostty", "net.kovidgoyal.kitty"}, "net.kovidgoyal.kitty", true, false, nil)
+		stubHerdrFocus(t, []string{"com.mitchellh.ghostty", "net.kovidgoyal.kitty"}, "net.kovidgoyal.kitty", true, herdrPaneIdentity{}, nil)
 		if got := herdrHostTerminalBundleID(); got != "net.kovidgoyal.kitty" {
 			t.Errorf("herdrHostTerminalBundleID() = %q, want the frontmost host", got)
 		}
 	})
 
 	t.Run("falls back to the first host", func(t *testing.T) {
-		stubHerdrFocus(t, []string{"com.mitchellh.ghostty"}, "com.google.Chrome", true, false, nil)
+		stubHerdrFocus(t, []string{"com.mitchellh.ghostty"}, "com.google.Chrome", true, herdrPaneIdentity{}, nil)
 		if got := herdrHostTerminalBundleID(); got != "com.mitchellh.ghostty" {
 			t.Errorf("herdrHostTerminalBundleID() = %q, want the first host", got)
 		}
 	})
 
 	t.Run("empty without hosts", func(t *testing.T) {
-		stubHerdrFocus(t, nil, "", false, false, nil)
+		stubHerdrFocus(t, nil, "", false, herdrPaneIdentity{}, nil)
 		if got := herdrHostTerminalBundleID(); got != "" {
 			t.Errorf("herdrHostTerminalBundleID() = %q, want empty", got)
 		}
@@ -198,7 +208,7 @@ func TestBuildFocusScript_Herdr(t *testing.T) {
 	t.Setenv(herdrPaneIDEnv, "w1D:pT")
 	t.Setenv(herdrBinPathEnv, "/opt/homebrew/opt/herdr/bin/herdr")
 	t.Setenv(herdrSocketPathEnv, "/Users/me/.config/herdr/herdr.sock")
-	stubHerdrFocus(t, []string{"com.mitchellh.ghostty"}, "com.mitchellh.ghostty", true, true, nil)
+	stubHerdrFocus(t, []string{"com.mitchellh.ghostty"}, "com.mitchellh.ghostty", true, herdrPaneIdentity{}, nil)
 
 	script := buildFocusScript("com.apple.Terminal", "/home/user/my-project")
 	if !strings.Contains(script, "open -b 'com.mitchellh.ghostty'") {
@@ -217,7 +227,7 @@ func TestBuildTerminalNotifierArgs_HerdrExecutesHerdrFocus(t *testing.T) {
 	t.Setenv(herdrPaneIDEnv, "w1D:pT")
 	t.Setenv(herdrBinPathEnv, "/opt/homebrew/opt/herdr/bin/herdr")
 	t.Setenv(herdrSocketPathEnv, "/Users/me/.config/herdr/herdr.sock")
-	stubHerdrFocus(t, []string{"com.mitchellh.ghostty"}, "com.mitchellh.ghostty", true, true, nil)
+	stubHerdrFocus(t, []string{"com.mitchellh.ghostty"}, "com.mitchellh.ghostty", true, herdrPaneIdentity{}, nil)
 
 	args := buildTerminalNotifierArgs("Title", "Message", "com.apple.Terminal", "/home/user/my-project", true)
 	execVal := getArgValue(args, "-execute")
@@ -229,6 +239,32 @@ func TestBuildTerminalNotifierArgs_HerdrExecutesHerdrFocus(t *testing.T) {
 	}
 	if getArgValue(args, "-activate") != "" {
 		t.Errorf("herdr click should not fall back to -activate, got: %v", args)
+	}
+}
+
+// TestBuildFocusScript_HerdrResolvesSessionPane guards the click-to-focus side
+// of the stale-pane-id bug: opencode's long-lived `serve` daemon can hold a
+// HERDR_PANE_ID whose pane is gone, so the click must target the pane Herdr
+// reports for the session instead.
+func TestBuildFocusScript_HerdrResolvesSessionPane(t *testing.T) {
+	t.Setenv(herdrEnvVar, "1")
+	t.Setenv(herdrPaneIDEnv, "w9Z:p99") // stale inherited pane id
+	t.Setenv(herdrBinPathEnv, "/opt/homebrew/opt/herdr/bin/herdr")
+	t.Setenv(herdrSocketPathEnv, "/Users/me/.config/herdr/herdr.sock")
+	stubHerdrFocus(t, []string{"com.mitchellh.ghostty"}, "com.mitchellh.ghostty", true, herdrPaneIdentity{}, nil)
+	herdrPaneIDForSessionQuery = func(sessionID string) string {
+		if sessionID == "ses_live" {
+			return "w1W:p1"
+		}
+		return ""
+	}
+
+	script := buildFocusScriptWithOptions("com.apple.Terminal", "/home/user/my-project", "", "ses_live")
+	if !strings.Contains(script, "agent focus 'w1W:p1'") {
+		t.Errorf("click-to-focus should target the session's live pane, got: %s", script)
+	}
+	if strings.Contains(script, "w9Z:p99") {
+		t.Errorf("click-to-focus must not use the stale inherited pane id, got: %s", script)
 	}
 }
 
@@ -249,16 +285,16 @@ func TestHerdrLiveHostDetection(t *testing.T) {
 	}
 	t.Logf("detected Herdr host terminals: %v", hosts)
 
-	focused, err := herdrPaneFocused(hostHerdrPaneID)
+	focused, err := herdrFocusedPaneQuery()
 	if err != nil {
 		t.Fatalf("herdr pane query failed: %v", err)
 	}
-	t.Logf("herdr pane %s focused=%v", hostHerdrPaneID, focused)
+	t.Logf("herdr focused pane: %+v", focused)
 
 	if front, ok := frontmostBundleID(); ok {
 		t.Logf("frontmost bundle: %s", front)
 	}
-	t.Logf("herdrTerminalHasFocus=%v", herdrTerminalHasFocus())
+	t.Logf("herdrTerminalHasFocus=%v", herdrTerminalHasFocus(focused.AgentSession, "/some/project"))
 	t.Logf("IsTerminalFocused=%v", IsTerminalFocused("live", "/some/project"))
 
 	script := buildFocusScript("com.apple.Terminal", "/some/project")

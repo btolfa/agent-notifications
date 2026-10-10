@@ -34,7 +34,7 @@ func terminalHasFocus(sessionID, cwd string) bool {
 	// Herdr panes carry their own focus state; the bundle-identity heuristics
 	// below cannot see the host terminal Herdr runs in.
 	if herdrEnvironmentActive() {
-		return herdrTerminalHasFocus()
+		return herdrTerminalHasFocus(sessionID, cwd)
 	}
 
 	front, ok := frontmostBundleID()

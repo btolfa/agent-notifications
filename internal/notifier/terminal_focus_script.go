@@ -17,15 +17,21 @@ import (
 // Returns "" when cwd is empty or unusable (caller should use -activate instead),
 // except Warp/iTerm2 session targeting which can work without cwd.
 func buildFocusScript(bundleID, cwd string) string {
-	return buildFocusScriptWithOptions(bundleID, cwd, "")
+	return buildFocusScriptWithOptions(bundleID, cwd, "", "")
 }
 
-func buildFocusScriptWithOptions(bundleID, cwd, ghosttyTerminalID string) string {
+func buildFocusScriptWithOptions(bundleID, cwd, ghosttyTerminalID, sessionID string) string {
 	// Herdr hides the host terminal from panes, so none of the bundle-ID paths
 	// below can identify it. Let Herdr itself switch to the originating pane and
-	// raise the host terminal first.
+	// raise the host terminal first. The pane is resolved from sessionID when
+	// possible, so a stale inherited pane id (opencode's long-lived `serve`
+	// daemon) cannot misdirect the click.
 	if herdrEnvironmentActive() {
-		if script := buildHerdrFocusScript(herdrHostTerminalBundleID(), herdrPaneID(), herdrBinaryPath(), herdrSocketPath()); script != "" {
+		paneID := herdrPaneID()
+		if resolved := herdrPaneIDForSessionQuery(sessionID); resolved != "" {
+			paneID = resolved
+		}
+		if script := buildHerdrFocusScript(herdrHostTerminalBundleID(), paneID, herdrBinaryPath(), herdrSocketPath()); script != "" {
 			return script
 		}
 	}

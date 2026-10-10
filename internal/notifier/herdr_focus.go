@@ -20,6 +20,11 @@ const (
 	herdrSocketPathEnv = "HERDR_SOCKET_PATH"
 )
 
+// herdrPaneIDForSessionQuery resolves the live pane id for an agent session.
+// It is a seam so tests can stub session-to-pane resolution without a live
+// Herdr server; the real implementation is platform-specific.
+var herdrPaneIDForSessionQuery = herdrPaneIDForSession
+
 // herdrEnvironmentActive reports whether this process runs inside a Herdr pane.
 // The pane id is required: HERDR_ENV alone is not enough to attribute focus.
 func herdrEnvironmentActive() bool {
@@ -72,20 +77,67 @@ func buildHerdrFocusScript(hostBundleID, paneID, herdrBin, socketPath string) st
 	return focus
 }
 
-type herdrPaneCurrentResponse struct {
+// herdrPaneIdentity is the subset of a Herdr pane record needed to attribute
+// OS focus to a notification session: the pane id and the agent session Herdr
+// has recorded for it.
+type herdrPaneIdentity struct {
+	PaneID       string
+	AgentSession string
+}
+
+type herdrPaneListResponse struct {
 	Result struct {
-		Pane struct {
-			Focused bool `json:"focused"`
-		} `json:"pane"`
+		Panes []struct {
+			PaneID       string `json:"pane_id"`
+			Focused      bool   `json:"focused"`
+			AgentSession struct {
+				Value string `json:"value"`
+			} `json:"agent_session"`
+		} `json:"panes"`
 	} `json:"result"`
 }
 
-// parseHerdrPaneFocused extracts the pane focus flag from `herdr pane current`
-// (or `herdr pane get`) JSON output.
-func parseHerdrPaneFocused(output []byte) (bool, error) {
-	var resp herdrPaneCurrentResponse
+// parseHerdrFocusedPane extracts the focused pane from `herdr pane list` JSON.
+// It returns an empty identity (and no error) when no pane reports focus.
+func parseHerdrFocusedPane(output []byte) (herdrPaneIdentity, error) {
+	var resp herdrPaneListResponse
 	if err := json.Unmarshal(output, &resp); err != nil {
-		return false, err
+		return herdrPaneIdentity{}, err
 	}
-	return resp.Result.Pane.Focused, nil
+	for _, pane := range resp.Result.Panes {
+		if pane.Focused {
+			return herdrPaneIdentity{PaneID: pane.PaneID, AgentSession: pane.AgentSession.Value}, nil
+		}
+	}
+	return herdrPaneIdentity{}, nil
+}
+
+// herdrFocusedPaneMatches reports whether the focused Herdr pane belongs to the
+// notification's session. sessionID (the agent's own session id, which Herdr
+// records as agent_session.value) is authoritative; the inherited pane id is
+// only a fallback for panes whose agent session Herdr could not determine.
+func herdrFocusedPaneMatches(focused herdrPaneIdentity, paneID, sessionID string) bool {
+	if sessionID != "" && focused.AgentSession != "" && focused.AgentSession == sessionID {
+		return true
+	}
+	return paneID != "" && focused.PaneID == paneID
+}
+
+// parseHerdrPaneIDForSession finds the pane id Herdr associates with sessionID
+// in `herdr pane list` JSON. It returns "" (and no error) when no pane reports
+// that session.
+func parseHerdrPaneIDForSession(output []byte, sessionID string) (string, error) {
+	if sessionID == "" {
+		return "", nil
+	}
+	var resp herdrPaneListResponse
+	if err := json.Unmarshal(output, &resp); err != nil {
+		return "", err
+	}
+	for _, pane := range resp.Result.Panes {
+		if pane.AgentSession.Value == sessionID {
+			return pane.PaneID, nil
+		}
+	}
+	return "", nil
 }

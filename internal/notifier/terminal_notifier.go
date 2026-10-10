@@ -18,8 +18,8 @@ import (
 // and multiplexers. Detection is allowed only for a navigation-enabled send:
 // a mux builder returns executable click actions even if the generic fallback
 // would have omitted them.
-func selectTerminalNotifierArgs(title, message, bundleID, cwd, ghosttyTerminalID string, clickToFocus bool, cfg *config.Config) []string {
-	return selectTerminalNotifierArgsWithDetector(title, message, bundleID, cwd, ghosttyTerminalID, clickToFocus, cfg, detectMultiplexerArgs)
+func selectTerminalNotifierArgs(title, message, bundleID, cwd, ghosttyTerminalID, sessionID string, clickToFocus bool, cfg *config.Config) []string {
+	return selectTerminalNotifierArgsWithDetector(title, message, bundleID, cwd, ghosttyTerminalID, sessionID, clickToFocus, cfg, detectMultiplexerArgs)
 }
 
 // exactGhosttyNotifierArgs emits an actionable notification only when the
@@ -52,7 +52,7 @@ func validCapturedTmuxPaneID(pane string) bool {
 
 // The detector seam lets tests prove that disabled navigation never captures
 // or invokes a terminal multiplexer, independently of machine environment.
-func selectTerminalNotifierArgsWithDetector(title, message, bundleID, cwd, ghosttyTerminalID string, clickToFocus bool, cfg *config.Config, detect func(string, string, string, *config.Config) ([]string, string)) []string {
+func selectTerminalNotifierArgsWithDetector(title, message, bundleID, cwd, ghosttyTerminalID, sessionID string, clickToFocus bool, cfg *config.Config, detect func(string, string, string, *config.Config) ([]string, string)) []string {
 	// tmux display-message without an originating TMUX_PANE reads the
 	// currently selected pane, which may have changed after the hook.
 	// For Ghostty, bypass this guessed mux action altogether. An exact
@@ -83,7 +83,7 @@ func selectTerminalNotifierArgsWithDetector(title, message, bundleID, cwd, ghost
 	if clickToFocus && isGhosttyBundleID(bundleID) {
 		return boundGhosttyNotifierArgs(title, message, bundleID, cwd, ghosttyTerminalID)
 	}
-	return buildTerminalNotifierArgsWithOptions(title, message, bundleID, cwd, ghosttyTerminalID, clickToFocus)
+	return buildTerminalNotifierArgsWithOptions(title, message, bundleID, cwd, ghosttyTerminalID, sessionID, clickToFocus)
 }
 
 // sendWithTerminalNotifier sends notification via terminal-notifier on macOS
@@ -102,7 +102,7 @@ func (n *Notifier) sendWithTerminalNotifier(title, message, subtitle, sessionID 
 
 	// Navigation is an explicit per-delivery choice. Multiplexer builders
 	// generate -execute actions, so they must never run when focus is disabled.
-	args := selectTerminalNotifierArgs(title, message, bundleID, cwd, ghosttyTerminalID, clickToFocus, n.cfg)
+	args := selectTerminalNotifierArgs(title, message, bundleID, cwd, ghosttyTerminalID, sessionID, clickToFocus, n.cfg)
 
 	// Keep the legacy boolean parameter for existing callers, but never opt
 	// ordinary desktop notifications into an interruption that bypasses Focus.
@@ -232,10 +232,10 @@ func claudeNotifierAppPath(notifierPath string) (string, bool) {
 // When cwd is provided, uses -execute with a focus script instead of -activate.
 // Exported for testing purposes.
 func buildTerminalNotifierArgs(title, message, bundleID, cwd string, clickToFocus bool) []string {
-	return buildTerminalNotifierArgsWithOptions(title, message, bundleID, cwd, "", clickToFocus)
+	return buildTerminalNotifierArgsWithOptions(title, message, bundleID, cwd, "", "", clickToFocus)
 }
 
-func buildTerminalNotifierArgsWithOptions(title, message, bundleID, cwd, ghosttyTerminalID string, clickToFocus bool) []string {
+func buildTerminalNotifierArgsWithOptions(title, message, bundleID, cwd, ghosttyTerminalID, sessionID string, clickToFocus bool) []string {
 	args := []string{
 		"-title", title,
 		"-message", message,
@@ -244,7 +244,7 @@ func buildTerminalNotifierArgsWithOptions(title, message, bundleID, cwd, ghostty
 	if clickToFocus {
 		// Note: -sender option removed because it conflicts with -activate on macOS Sequoia (15.x)
 		// Using -sender causes click-to-focus to stop working.
-		if script := buildFocusScriptWithOptions(bundleID, cwd, ghosttyTerminalID); script != "" {
+		if script := buildFocusScriptWithOptions(bundleID, cwd, ghosttyTerminalID, sessionID); script != "" {
 			args = append(args, "-execute", script)
 		} else {
 			args = append(args, "-activate", bundleID)
