@@ -1,0 +1,26 @@
+{
+  "name": "bb-plugin-agent-notifications",
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "bb": ">=0.46",
+    "bbPluginSdk": ">=0.6.49"
+  },
+  "bb": {
+    "name": "Agent Notifications [Experimental]",
+    "description": "Reports which bb thread has window focus so Agent Notifications can suppress banners you are already looking at.",
+    "branding": { "icon": "Bell" },
+    "server": "./server.ts",
+    "app": "./app.tsx",
+    "skills": []
+  },
+  "dependencies": {
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@get-bb/plugin-sdk": "0.6.49",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.7.0"
+  }
+}

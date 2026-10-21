@@ -102,3 +102,6 @@ go.work.sum
 /.ruff_cache/
 /.playwright-mcp/
 /.orphaned_at
+
+# bb plugin dependencies (bb builds the plugin on install)
+bb-plugin/node_modules/

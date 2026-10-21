@@ -31,6 +31,7 @@ Quick reference for **legacy Claude/Codex/Pi terminal routes** before the platfo
 | <img src="assets/terminals/powershell.svg" width="16" height="16" alt=""/> **conhost** (cmd.exe, PowerShell, legacy Git Bash) | — | — | ✅ Window | |
 | <img src="assets/terminals/conemu.png" width="16" height="16" alt=""/> **ConEmu** | — | — | ✅ Window | |
 | <img src="assets/terminals/tmux.svg" width="16" height="16" alt=""/> **tmux** | ✅ Pane/window | ❌ | ❌ | Also works inside iTerm2 `-CC` control mode via the Python API |
+| <img src="assets/terminals/generic-terminal.svg" width="16" height="16" alt=""/> **bb** | ✅ Thread (`bb thread open`) | ❌ | ❌ | Raises the bb desktop app, then opens the originating thread. Focus-aware needs the [bb plugin](#bb) |
 | <img src="assets/terminals/generic-terminal.svg" width="16" height="16" alt=""/> **Herdr** | ✅ Pane (`herdr agent focus`) | ❌ | ❌ | Raises the terminal hosting the Herdr client, then focuses the originating pane |
 | <img src="assets/terminals/zellij.svg" width="16" height="16" alt=""/> **zellij** | ✅ Tab | ✅ Pane (exact, via `$ZELLIJ_PANE_ID`) | ❌ | See [Multiplexers](#multiplexers) for `zellijFocus` tuning |
 | Any other app | ✅ Window, via custom `terminalBundleId` | Fallback by name | ✅ Window | |
@@ -97,6 +98,7 @@ Auto-detects your terminal via `TERM_PROGRAM` / `__CFBundleIdentifier`. The inst
 | Terminal | Focus method |
 |----------|-------------|
 | Ghostty | Exact tab focus via Ghostty AppleScript, with AXDocument retry fallback. Needs the session's Ghostty terminal ID, captured when you submit a prompt (Ghostty frontmost, tab working directory equal to the session cwd, or the repo root for `claude -w` worktrees; title not checked) and on plan/question/permission hooks (title must also contain `claude`). Without an ID the notification has no click action ("Ghostty click disabled: no verified terminal ID"), unless a tmux/zellij target was verified |
+| bb | Opens the originating thread via `bb thread open`, after raising the bb desktop app |
 | Herdr | Exact pane focus via `herdr agent focus`, after raising the terminal hosting the Herdr client |
 | VS Code / Insiders / Cursor | AXTitle via focus-window subcommand |
 | iTerm2 | Exact tab/pane targeting via iTerm2 Python API when available, otherwise app-level iTerm activation |
@@ -105,6 +107,21 @@ Auto-detects your terminal via `TERM_PROGRAM` / `__CFBundleIdentifier`. The inst
 | Any other (custom `terminalBundleId`) | AXTitle via focus-window subcommand |
 
 To find your terminal's bundle ID: `osascript -e 'id of app "YourTerminal"'`
+
+### bb
+
+[bb](https://getbb.app) runs each agent in a thread shown in the bb desktop app or a browser, so there is no terminal to detect. When a hook runs inside a bb thread (`$BB_THREAD_ID` and `$BB_CLI` set), the plugin instead:
+
+- **click-to-focus:** raises the bb desktop app, then runs `bb thread open <thread>`, which focuses the thread's pane if it is already open;
+- **`notifyOnlyWhenUnfocused`:** runs `bb agent-notifications focused <thread>`, a command provided by the bundled bb plugin. The plugin asks every open bb window (desktop and browser) which thread its focused pane shows and whether the window has focus, and the notification is suppressed only when a focused, visible window shows this thread.
+
+Install the bb plugin once from this repository:
+
+```sh
+bb plugin install git:github.com/777genius/agent-notifications --subdirectory bb-plugin
+```
+
+Reload open bb windows afterwards so they load it. Without the plugin, or when bb does not answer within two seconds, the notification is shown. The plugin uses bb's experimental `experimental_appOverlay` slot; if a bb update breaks it, notifications are shown rather than lost.
 
 ### Herdr
 

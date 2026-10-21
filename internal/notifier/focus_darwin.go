@@ -31,6 +31,13 @@ var (
 // NSWorkspace.frontmostApplication approach: if the terminal app is frontmost
 // the user is looking at it.
 func terminalHasFocus(sessionID, cwd string) bool {
+	// A bb thread is focused per thread inside the bb client, not per app; bb
+	// takes precedence because a Herdr environment can leak into it when the bb
+	// server was started from a Herdr pane.
+	if bbEnvironmentActive() {
+		return bbThreadHasFocus()
+	}
+
 	// Herdr panes carry their own focus state; the bundle-identity heuristics
 	// below cannot see the host terminal Herdr runs in.
 	if herdrEnvironmentActive() {

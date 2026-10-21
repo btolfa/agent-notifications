@@ -16,6 +16,9 @@ var (
 	hostHerdrPaneID     string
 	hostHerdrBinPath    string
 	hostHerdrSocketPath string
+
+	hostBBThreadID string
+	hostBBCLI      string
 )
 
 func TestMain(m *testing.M) {
@@ -35,6 +38,11 @@ func TestMain(m *testing.M) {
 	_ = os.Unsetenv(herdrPaneIDEnv)
 	_ = os.Unsetenv(herdrBinPathEnv)
 	_ = os.Unsetenv(herdrSocketPathEnv)
+	// The same holds for a bb thread: keep its markers for the live test only.
+	hostBBThreadID = os.Getenv(bbThreadIDEnv)
+	hostBBCLI = os.Getenv(bbCLIEnv)
+	_ = os.Unsetenv(bbThreadIDEnv)
+	_ = os.Unsetenv(bbCLIEnv)
 	os.Exit(m.Run())
 }
 

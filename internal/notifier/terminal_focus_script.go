@@ -21,6 +21,11 @@ func buildFocusScript(bundleID, cwd string) string {
 }
 
 func buildFocusScriptWithOptions(bundleID, cwd, ghosttyTerminalID, sessionID string) string {
+	// A bb thread lives in the bb app, not in a terminal: open the thread.
+	if bbEnvironmentActive() {
+		return buildBBFocusScript(bbThreadID(), bbCLIPath(), os.Getenv(bbServerURLEnv), os.Getenv(bbHostDaemonPortEnv))
+	}
+
 	// Herdr hides the host terminal from panes, so none of the bundle-ID paths
 	// below can identify it. Let Herdr itself switch to the originating pane and
 	// raise the host terminal first. The pane is resolved from sessionID when

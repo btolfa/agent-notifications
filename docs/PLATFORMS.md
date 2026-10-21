@@ -28,6 +28,7 @@ Clicking an eligible notification can activate the originating terminal window o
 | Terminal | Focus method |
 |----------|-------------|
 | Ghostty | Exact tab focus via Ghostty AppleScript, with AXDocument fallback |
+| bb | Opens the originating thread via `bb thread open`, after raising the bb desktop app |
 | Herdr | Exact pane focus via `herdr agent focus`, after raising the terminal hosting the Herdr client |
 | VS Code / Insiders / Cursor | AXTitle (focus-window subcommand) |
 | iTerm2 | Exact tab/pane targeting via iTerm2 Python API when available, otherwise app-level iTerm activation |

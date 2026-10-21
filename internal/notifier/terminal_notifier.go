@@ -62,9 +62,10 @@ func selectTerminalNotifierArgsWithDetector(title, message, bundleID, cwd, ghost
 		logging.Debug("Ghostty tmux route unavailable: only a verified terminal-ID action is allowed")
 		return boundGhosttyNotifierArgs(title, message, bundleID, cwd, ghosttyTerminalID)
 	}
-	// Herdr owns the terminal topology; a multiplexer nested around or under it
-	// must not capture the click target ahead of `herdr agent focus`.
-	if clickToFocus && !herdrEnvironmentActive() {
+	// bb and Herdr own the topology; a multiplexer nested around or under them
+	// must not capture the click target ahead of `bb thread open` or
+	// `herdr agent focus`.
+	if clickToFocus && !bbEnvironmentActive() && !herdrEnvironmentActive() {
 		if muxArgs, muxName := detect(title, message, bundleID, cfg); muxArgs != nil {
 			logging.Debug("%s detected, using multiplexer-specific -execute", muxName)
 			return muxArgs
