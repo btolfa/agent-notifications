@@ -8,7 +8,8 @@
 BINARY=claude-notifications
 SOUND_PREVIEW=sound-preview
 LIST_SOUNDS=list-sounds
-BINARY_PATH=bin/$(BINARY)
+# Platform file the hook wrapper runs; bin/$(BINARY) is a tracked symlink to it.
+BINARY_PATH=bin/$(BINARY)-$(shell go env GOOS)-$(shell go env GOARCH)$(shell go env GOEXE)
 SOUND_PREVIEW_PATH=bin/$(SOUND_PREVIEW)
 LIST_SOUNDS_PATH=bin/$(LIST_SOUNDS)
 

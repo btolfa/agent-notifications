@@ -102,6 +102,7 @@ func TestBuildBBFocusScript(t *testing.T) {
 		name      string
 		threadID  string
 		cli       string
+		path      string
 		serverURL string
 		port      string
 		want      string
@@ -113,12 +114,13 @@ func TestBuildBBFocusScript(t *testing.T) {
 			want:     "open -b 'dev.bb.desktop' ; '" + testBBCLI + "' thread open 'thr_a'",
 		},
 		{
-			name:      "bakes the server address",
+			name:      "bakes PATH and the server address",
 			threadID:  "thr_a",
 			cli:       testBBCLI,
+			path:      "/opt/node/bin:/usr/bin",
 			serverURL: "http://127.0.0.1:38886",
 			port:      "38887",
-			want: "open -b 'dev.bb.desktop' ; BB_SERVER_URL='http://127.0.0.1:38886' BB_HOST_DAEMON_PORT='38887' '" +
+			want: "open -b 'dev.bb.desktop' ; PATH='/opt/node/bin:/usr/bin' BB_SERVER_URL='http://127.0.0.1:38886' BB_HOST_DAEMON_PORT='38887' '" +
 				testBBCLI + "' thread open 'thr_a'",
 		},
 		{name: "no thread", cli: testBBCLI, want: ""},
@@ -126,7 +128,7 @@ func TestBuildBBFocusScript(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := buildBBFocusScript(tt.threadID, tt.cli, tt.serverURL, tt.port); got != tt.want {
+			if got := buildBBFocusScript(tt.threadID, tt.cli, tt.path, tt.serverURL, tt.port); got != tt.want {
 				t.Errorf("buildBBFocusScript() = %q, want %q", got, tt.want)
 			}
 		})
@@ -140,9 +142,10 @@ func TestBuildFocusScript_BBOpensThread(t *testing.T) {
 	t.Setenv("__CFBundleIdentifier", bbDesktopBundleID)
 	t.Setenv(herdrEnvVar, "1")
 	t.Setenv(herdrPaneIDEnv, "w1:p1")
+	t.Setenv("PATH", "/opt/node/bin")
 
 	got := buildFocusScriptWithOptions(bbDesktopBundleID, "/tmp/project", "", "session-1")
-	want := "open -b 'dev.bb.desktop' ; '" + testBBCLI + "' thread open 'thr_a'"
+	want := "open -b 'dev.bb.desktop' ; PATH='/opt/node/bin' '" + testBBCLI + "' thread open 'thr_a'"
 	if got != want {
 		t.Errorf("buildFocusScriptWithOptions() = %q, want %q", got, want)
 	}

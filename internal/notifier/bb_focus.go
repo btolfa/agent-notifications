@@ -90,10 +90,11 @@ func parseBBFocusedOutput(output []byte) (bool, error) {
 }
 
 // buildBBFocusScript builds the terminal-notifier -execute command for a bb
-// thread: raise the bb desktop app, then open the thread. The server address is
-// baked in because the click runs outside the thread environment. Returns ""
-// when the thread or CLI is unknown.
-func buildBBFocusScript(threadID, cli, serverURL, hostDaemonPort string) string {
+// thread: raise the bb desktop app, then open the thread. The click runs outside
+// the thread environment, so the server address and PATH are baked in: BB_CLI
+// is a `#!/usr/bin/env node` script, and the notifier's PATH has no node.
+// Returns "" when the thread or CLI is unknown.
+func buildBBFocusScript(threadID, cli, path, serverURL, hostDaemonPort string) string {
 	threadID = strings.TrimSpace(threadID)
 	cli = strings.TrimSpace(cli)
 	if threadID == "" || cli == "" {
@@ -101,11 +102,10 @@ func buildBBFocusScript(threadID, cli, serverURL, hostDaemonPort string) string 
 	}
 
 	envPrefix := ""
-	if serverURL = strings.TrimSpace(serverURL); serverURL != "" {
-		envPrefix += bbServerURLEnv + "=" + shellQuote(serverURL) + " "
-	}
-	if hostDaemonPort = strings.TrimSpace(hostDaemonPort); hostDaemonPort != "" {
-		envPrefix += bbHostDaemonPortEnv + "=" + shellQuote(hostDaemonPort) + " "
+	for _, kv := range [][2]string{{"PATH", path}, {bbServerURLEnv, serverURL}, {bbHostDaemonPortEnv, hostDaemonPort}} {
+		if value := strings.TrimSpace(kv[1]); value != "" {
+			envPrefix += kv[0] + "=" + shellQuote(value) + " "
+		}
 	}
 	// `;` keeps the thread switch even if the desktop app is not installed
 	// (a browser-only setup).
