@@ -21,8 +21,6 @@ const reportSchema = z
     threadId: z.string().nullable(),
     hasFocus: z.boolean(),
     visible: z.boolean(),
-    // Diagnostic only: whether threadId came from a split layout's focused pane.
-    split: z.boolean(),
   })
   .strict();
 type FocusReport = z.infer<typeof reportSchema>;

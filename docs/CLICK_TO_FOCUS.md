@@ -112,8 +112,8 @@ To find your terminal's bundle ID: `osascript -e 'id of app "YourTerminal"'`
 
 [bb](https://getbb.app) runs each agent in a thread shown in the bb desktop app or a browser, so there is no terminal to detect. When a hook runs inside a bb thread (`$BB_THREAD_ID` and `$BB_CLI` set), the plugin instead:
 
-- **click-to-focus:** raises the bb desktop app, then runs `bb thread open <thread>`, which focuses the thread's pane if it is already open;
-- **`notifyOnlyWhenUnfocused`:** runs `bb agent-notifications focused <thread>`, a command provided by the bundled bb plugin. The plugin asks every open bb window (desktop and browser) which thread its focused pane shows and whether the window has focus, and the notification is suppressed only when a focused, visible window shows this thread.
+- **click-to-focus:** raises the bb desktop app, then runs `bb thread open <thread>`, which shows the thread;
+- **`notifyOnlyWhenUnfocused`:** runs `bb agent-notifications focused <thread>`, a command provided by the bundled bb plugin. The plugin asks every open bb window (desktop and browser) which thread it shows and whether the window has focus, and the notification is suppressed only when a focused, visible window shows this thread. In a split layout the window reports no thread, so the notification is shown.
 
 Install the bb plugin once from this repository:
 

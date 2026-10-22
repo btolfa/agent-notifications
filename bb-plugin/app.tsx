@@ -4,23 +4,17 @@ import {
   useBbContext,
   useRealtime,
   useRpc,
-  useSidebarSplitLayout,
 } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "./server";
 
 // Mounted once per bb window. Renders nothing; answers focus queries with the
-// thread this window shows in its focused pane.
+// thread this window shows.
 function FocusReporter() {
   const rpc = useRpc<typeof rpcContract>();
-  const { threadId: routeThreadId } = useBbContext();
-  const split = useSidebarSplitLayout();
+  const { threadId } = useBbContext();
   const windowId = useRef(crypto.randomUUID()).current;
-
-  const focusedThreadId = split
-    ? (split.panes.find((pane) => pane.isFocused)?.threadId ?? null)
-    : routeThreadId;
-  const latest = useRef({ threadId: focusedThreadId, split: split !== null });
-  latest.current = { threadId: focusedThreadId, split: split !== null };
+  const latestThreadId = useRef(threadId);
+  latestThreadId.current = threadId;
 
   useRealtime("focus-query", (payload) => {
     const requestId = (payload as { requestId?: unknown } | null)?.requestId;
@@ -29,10 +23,9 @@ function FocusReporter() {
       .call("focus_report", {
         requestId,
         windowId,
-        threadId: latest.current.threadId,
+        threadId: latestThreadId.current,
         hasFocus: document.hasFocus(),
         visible: document.visibilityState === "visible",
-        split: latest.current.split,
       })
       .catch(() => {});
   });
