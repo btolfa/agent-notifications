@@ -44,6 +44,12 @@ func terminalHasFocus(sessionID, cwd string) bool {
 		return herdrTerminalHasFocus(sessionID, cwd)
 	}
 
+	// The Herdr app shows many herdr-core terminals in one window; app-level
+	// focus says nothing about which one the user is looking at.
+	if herdrAppEnvironmentActive() {
+		return herdrAppTerminalHasFocus()
+	}
+
 	front, ok := frontmostBundleID()
 	if !ok || front == "" {
 		return false

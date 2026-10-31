@@ -19,6 +19,8 @@ var (
 
 	hostBBThreadID string
 	hostBBCLI      string
+
+	hostHerdrAppTerminalID string
 )
 
 func TestMain(m *testing.M) {
@@ -43,6 +45,9 @@ func TestMain(m *testing.M) {
 	hostBBCLI = os.Getenv(bbCLIEnv)
 	_ = os.Unsetenv(bbThreadIDEnv)
 	_ = os.Unsetenv(bbCLIEnv)
+	// And for a herdr-core terminal shown in the Herdr app.
+	hostHerdrAppTerminalID = os.Getenv(herdrAppTerminalIDEnv)
+	_ = os.Unsetenv(herdrAppTerminalIDEnv)
 	os.Exit(m.Run())
 }
 

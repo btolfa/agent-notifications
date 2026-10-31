@@ -63,9 +63,9 @@ func selectTerminalNotifierArgsWithDetector(title, message, bundleID, cwd, ghost
 		return boundGhosttyNotifierArgs(title, message, bundleID, cwd, ghosttyTerminalID)
 	}
 	// bb and Herdr own the topology; a multiplexer nested around or under them
-	// must not capture the click target ahead of `bb thread open` or
-	// `herdr agent focus`.
-	if clickToFocus && !bbEnvironmentActive() && !herdrEnvironmentActive() {
+	// must not capture the click target ahead of `bb thread open`,
+	// `herdr agent focus` or `herdr-app do agent.focus`.
+	if clickToFocus && !bbEnvironmentActive() && !herdrEnvironmentActive() && !herdrAppEnvironmentActive() {
 		if muxArgs, muxName := detect(title, message, bundleID, cfg); muxArgs != nil {
 			logging.Debug("%s detected, using multiplexer-specific -execute", muxName)
 			return muxArgs

@@ -41,6 +41,13 @@ func buildFocusScriptWithOptions(bundleID, cwd, ghosttyTerminalID, sessionID str
 		}
 	}
 
+	// The Herdr app's window shows many terminals; let it switch to this one.
+	if herdrAppEnvironmentActive() {
+		if script := buildHerdrAppFocusScript(herdrAppTerminalID(), herdrAppCLIPath()); script != "" {
+			return script
+		}
+	}
+
 	if isIterm2BundleID(bundleID) {
 		return buildIterm2FocusScript(cwd)
 	}

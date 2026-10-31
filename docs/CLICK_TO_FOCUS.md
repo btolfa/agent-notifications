@@ -33,6 +33,7 @@ Quick reference for **legacy Claude/Codex/Pi terminal routes** before the platfo
 | <img src="assets/terminals/tmux.svg" width="16" height="16" alt=""/> **tmux** | ✅ Pane/window | ❌ | ❌ | Also works inside iTerm2 `-CC` control mode via the Python API |
 | <img src="assets/terminals/generic-terminal.svg" width="16" height="16" alt=""/> **bb** | ✅ Thread (`bb thread open`) | ❌ | ❌ | Raises the bb desktop app, then opens the originating thread. Focus-aware needs the [bb plugin](#bb) |
 | <img src="assets/terminals/generic-terminal.svg" width="16" height="16" alt=""/> **Herdr** | ✅ Pane (`herdr agent focus`) | ❌ | ❌ | Raises the terminal hosting the Herdr client, then focuses the originating pane |
+| <img src="assets/terminals/generic-terminal.svg" width="16" height="16" alt=""/> **Herdr app** | ✅ Pane (`herdr-app do agent.focus`) | ❌ | ❌ | Raises the Herdr app, then shows the originating terminal. See [Herdr app](#herdr-app) |
 | <img src="assets/terminals/zellij.svg" width="16" height="16" alt=""/> **zellij** | ✅ Tab | ✅ Pane (exact, via `$ZELLIJ_PANE_ID`) | ❌ | See [Multiplexers](#multiplexers) for `zellijFocus` tuning |
 | Any other app | ✅ Window, via custom `terminalBundleId` | Fallback by name | ✅ Window | |
 
@@ -100,6 +101,7 @@ Auto-detects your terminal via `TERM_PROGRAM` / `__CFBundleIdentifier`. The inst
 | Ghostty | Exact tab focus via Ghostty AppleScript, with AXDocument retry fallback. Needs the session's Ghostty terminal ID, captured when you submit a prompt (Ghostty frontmost, tab working directory equal to the session cwd, or the repo root for `claude -w` worktrees; title not checked) and on plan/question/permission hooks (title must also contain `claude`). Without an ID the notification has no click action ("Ghostty click disabled: no verified terminal ID"), unless a tmux/zellij target was verified |
 | bb | Opens the originating thread via `bb thread open`, after raising the bb desktop app |
 | Herdr | Exact pane focus via `herdr agent focus`, after raising the terminal hosting the Herdr client |
+| Herdr app | Exact pane focus via `herdr-app do agent.focus`, after raising the Herdr app |
 | VS Code / Insiders / Cursor | AXTitle via focus-window subcommand |
 | iTerm2 | Exact tab/pane targeting via iTerm2 Python API when available, otherwise app-level iTerm activation |
 | Warp | Exact window/tab/pane via `WARP_FOCUS_URL` (`open warp://session/<uuid>`) when the hook ran inside Warp, with AXTitle `focus-window` fallback on older Warp. Cursor/VS Code launched from Warp keep editor focus. |
@@ -131,6 +133,15 @@ Reload open bb windows afterwards so they load it. Without the plugin, or when b
 - reads Herdr's pane list and matches the focused pane to the session by the agent session id Herdr records for it (`$HERDR_PANE_ID` is only a fallback).
 
 Matching by session id matters for long-lived hosts such as opencode's shared `serve` daemon: it keeps the `$HERDR_PANE_ID` it started with even after that pane is gone, so trusting it would make the pane query fail and silence focus detection. Click-to-focus raises the host terminal, then runs `herdr agent focus <pane>` against the pane resolved the same way, so Herdr switches to the exact workspace, tab, and pane. Herdr's per-pane focus flag is server-wide and stays set while the terminal is in the background, which is why it is combined with the frontmost-app check: if the host terminal or the pane focus cannot be determined, the notification is shown. This needs no Accessibility or Screen Recording permission.
+
+### Herdr app
+
+The [Herdr](https://herdr.dev) desktop app (`Herdr.app`, CLI `herdr-app`) shows herdr-core terminals in spaces, tabs and panes. Its terminals carry only their herdr-core address, `$HC_TERMINAL_ID`. When a hook runs in such a terminal, the plugin:
+
+- checks that the Herdr app (`dev.herdr.app`) is the frontmost app;
+- asks the window which pane has focus (`herdr-app status`) and whether that pane shows this terminal (`herdr-app ls`).
+
+Click-to-focus raises the Herdr app, then runs `herdr-app do agent.focus --terminal <t>`, which switches to the terminal's space, tab and pane. `herdr-app` must be on the hook's `PATH` (the app installs it in `~/.local/bin`); without it, or when the window does not answer within two seconds, the notification is shown and a click only raises the app. This needs no Accessibility or Screen Recording permission.
 
 ### Permissions
 
