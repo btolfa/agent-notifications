@@ -69,7 +69,8 @@ func TestParseHerdrFocusedPane(t *testing.T) {
 func TestParseHerdrPaneIDForSession(t *testing.T) {
 	list := `{"result":{"panes":[` +
 		`{"pane_id":"w1:p1","focused":false,"agent_session":{"value":"ses_a"}},` +
-		`{"pane_id":"w1:p2","focused":true,"agent_session":{"value":"ses_b"}}]}}`
+		`{"pane_id":"w1:p2","focused":true,"agent_session":{"value":"ses_b"}},` +
+		`{"pane_id":"w1:p3","focused":false,"agent_session":{"kind":"path","value":"/s/2026-10-17T15-15-02-638Z_01a14a6e.jsonl"}}]}}`
 
 	tests := []struct {
 		name      string
@@ -78,6 +79,7 @@ func TestParseHerdrPaneIDForSession(t *testing.T) {
 	}{
 		{name: "finds the matching pane", sessionID: "ses_a", want: "w1:p1"},
 		{name: "finds a focused pane too", sessionID: "ses_b", want: "w1:p2"},
+		{name: "finds a pi pane recorded by session path", sessionID: "01a14a6e", want: "w1:p3"},
 		{name: "empty for an unknown session", sessionID: "ses_missing"},
 		{name: "empty without a session id", sessionID: ""},
 	}
@@ -144,6 +146,29 @@ func TestHerdrFocusedPaneMatches(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := herdrFocusedPaneMatches(tt.focused, tt.paneID, tt.sessionID); got != tt.want {
 				t.Errorf("herdrFocusedPaneMatches(%+v, %q, %q) = %v, want %v", tt.focused, tt.paneID, tt.sessionID, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestHerdrAgentSessionMatches(t *testing.T) {
+	const piPath = "/Users/u/.pi/agent/sessions/--p--/2026-10-17T15-15-02-638Z_01a14a6e.jsonl"
+	tests := []struct {
+		name, recorded, sessionID string
+		want                      bool
+	}{
+		{"exact id", "ses_a", "ses_a", true},
+		{"pi session path", piPath, "01a14a6e", true},
+		{"pi path of another session", piPath, "01a14a6f", false},
+		{"id suffix without separator", piPath, "14a6e", false},
+		{"bare id is not a path suffix", "x_ses_a", "ses_a", false},
+		{"empty recorded", "", "ses_a", false},
+		{"empty session id", piPath, "", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := herdrAgentSessionMatches(tt.recorded, tt.sessionID); got != tt.want {
+				t.Errorf("herdrAgentSessionMatches(%q, %q) = %v, want %v", tt.recorded, tt.sessionID, got, tt.want)
 			}
 		})
 	}

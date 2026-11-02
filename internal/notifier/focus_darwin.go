@@ -22,6 +22,32 @@ var (
 	frontmostTerminalWindowMatches = frontmostTerminalWindowMatchesCWD
 )
 
+// managedTopologyHasFocus answers focus inside environments that own their
+// topology and hide the host terminal's identity: bb threads, Herdr panes and
+// the Herdr app. owned is false outside them, leaving the bundle-identity
+// heuristics to the caller. The hook path and the context path (Pi) share it.
+func managedTopologyHasFocus(sessionID, cwd string) (focused, owned bool) {
+	// A bb thread is focused per thread inside the bb client, not per app; bb
+	// takes precedence because a Herdr environment can leak into it when the bb
+	// server was started from a Herdr pane.
+	if bbEnvironmentActive() {
+		return bbThreadHasFocus(), true
+	}
+
+	// Herdr panes carry their own focus state; the bundle-identity heuristics
+	// cannot see the host terminal Herdr runs in.
+	if herdrEnvironmentActive() {
+		return herdrTerminalHasFocus(sessionID, cwd), true
+	}
+
+	// The Herdr app shows many herdr-core terminals in one window; app-level
+	// focus says nothing about which one the user is looking at.
+	if herdrAppEnvironmentActive() {
+		return herdrAppTerminalHasFocus(), true
+	}
+	return false, false
+}
+
 // terminalHasFocus reports whether our terminal application is frontmost on macOS.
 //
 // It compares the bundle ID of the frontmost application (resolved through
@@ -31,23 +57,8 @@ var (
 // NSWorkspace.frontmostApplication approach: if the terminal app is frontmost
 // the user is looking at it.
 func terminalHasFocus(sessionID, cwd string) bool {
-	// A bb thread is focused per thread inside the bb client, not per app; bb
-	// takes precedence because a Herdr environment can leak into it when the bb
-	// server was started from a Herdr pane.
-	if bbEnvironmentActive() {
-		return bbThreadHasFocus()
-	}
-
-	// Herdr panes carry their own focus state; the bundle-identity heuristics
-	// below cannot see the host terminal Herdr runs in.
-	if herdrEnvironmentActive() {
-		return herdrTerminalHasFocus(sessionID, cwd)
-	}
-
-	// The Herdr app shows many herdr-core terminals in one window; app-level
-	// focus says nothing about which one the user is looking at.
-	if herdrAppEnvironmentActive() {
-		return herdrAppTerminalHasFocus()
+	if focused, owned := managedTopologyHasFocus(sessionID, cwd); owned {
+		return focused
 	}
 
 	front, ok := frontmostBundleID()

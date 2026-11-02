@@ -131,6 +131,13 @@ Window, tab and pane precision depends on the terminal and multiplexer; see the
 [terminal support table and permissions](CLICK_TO_FOCUS.md). A Windows Terminal
 window is a window target, not a promise to select a particular tab.
 
+On macOS, Pi in a [Herdr](https://herdr.dev) pane or in the Herdr desktop app
+gets desktop alerts even though Herdr hides the host terminal's identity.
+`notifyOnlyWhenUnfocused` and the click target resolve the Pi session's own
+pane: Herdr records Pi sessions by session file path (`<timestamp>_<id>.jsonl`),
+which is matched to the Pi session id. See
+[Click-to-Focus: Herdr](CLICK_TO_FOCUS.md#herdr).
+
 macOS uses the managed signed notification helper and requires notification
 permission. Exact window targeting can also need the documented Accessibility
 and screen permissions. Linux requires a running desktop notification service

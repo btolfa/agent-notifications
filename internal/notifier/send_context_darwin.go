@@ -26,15 +26,19 @@ func (n *Notifier) sendNativeDesktopContext(ctx context.Context, sound, title, b
 	}
 	bundleID := terminalBundleContext(ctx, n.cfg.Notifications.Desktop.TerminalBundleID)
 	args := []string{"-title", title, "-message", body}
-	if n.cfg.Notifications.Desktop.ClickToFocus && !opts.noFocus && bundleID != "" {
-		if mux, ok := multiplexerArgsContext(ctx, title, body, bundleID, opts.runtimeRoot); ok {
-			args = mux
-		} else {
-			script := focusScriptContext(ctx, bundleID, cwd, opts.runtimeRoot)
-			if script != "" {
-				args = append(args, "-execute", script)
+	if n.cfg.Notifications.Desktop.ClickToFocus && !opts.noFocus {
+		if script, owned := managedTopologyFocusScript(sessionID); owned {
+			args = append(args, "-execute", script)
+		} else if bundleID != "" {
+			if mux, ok := multiplexerArgsContext(ctx, title, body, bundleID, opts.runtimeRoot); ok {
+				args = mux
 			} else {
-				args = append(args, "-activate", bundleID)
+				script := focusScriptContext(ctx, bundleID, cwd, opts.runtimeRoot)
+				if script != "" {
+					args = append(args, "-execute", script)
+				} else {
+					args = append(args, "-activate", bundleID)
+				}
 			}
 		}
 	}
@@ -202,6 +206,11 @@ func multiplexerArgsContext(ctx context.Context, title, body, bundleID, root str
 }
 
 func hasNativeTerminal(parent context.Context) bool {
+	// Herdr hides the host terminal's identity from its panes; the pane itself
+	// is the local terminal.
+	if herdrEnvironmentActive() || herdrAppEnvironmentActive() {
+		return true
+	}
 	if os.Getenv("__CFBundleIdentifier") != "" || terminalBundleIDMap[os.Getenv("TERM_PROGRAM")] != "" {
 		return true
 	}
@@ -210,7 +219,10 @@ func hasNativeTerminal(parent context.Context) bool {
 	return terminalBundleContext(ctx, "") != ""
 }
 func desktopDNDContext(context.Context) bool { return false }
-func terminalHasFocusContext(parent context.Context, _, cwd string) bool {
+func terminalHasFocusContext(parent context.Context, sessionID, cwd string) bool {
+	if focused, owned := managedTopologyHasFocus(sessionID, cwd); owned {
+		return focused
+	}
 	ctx, cancel := context.WithTimeout(parent, focusQueryTimeout)
 	defer cancel()
 	bundle := terminalBundleContext(ctx, "")

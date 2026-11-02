@@ -7,6 +7,42 @@ import (
 	"strings"
 )
 
+// managedTopologyFocusScript returns the click action for environments that
+// own their topology: bb threads, Herdr panes and the Herdr app. owned is false
+// outside them, or when no action can be built there (no bb or Herdr CLI),
+// leaving the bundle-ID paths to the caller. The hook path and the context path (Pi) share it.
+func managedTopologyFocusScript(sessionID string) (script string, owned bool) {
+	// A bb thread lives in the bb app, not in a terminal: open the thread.
+	if bbEnvironmentActive() {
+		if script := buildBBFocusScript(bbThreadID(), bbCLIPath(), os.Getenv("PATH"), os.Getenv(bbServerURLEnv), os.Getenv(bbHostDaemonPortEnv)); script != "" {
+			return script, true
+		}
+	}
+
+	// Herdr hides the host terminal from panes, so no bundle-ID path can
+	// identify it. Let Herdr itself switch to the originating pane and raise the
+	// host terminal first. The pane is resolved from sessionID when possible, so
+	// a stale inherited pane id (opencode's long-lived `serve` daemon) cannot
+	// misdirect the click.
+	if herdrEnvironmentActive() {
+		paneID := herdrPaneID()
+		if resolved := herdrPaneIDForSessionQuery(sessionID); resolved != "" {
+			paneID = resolved
+		}
+		if script := buildHerdrFocusScript(herdrHostTerminalBundleID(), paneID, herdrBinaryPath(), herdrSocketPath()); script != "" {
+			return script, true
+		}
+	}
+
+	// The Herdr app's window shows many terminals; let it switch to this one.
+	if herdrAppEnvironmentActive() {
+		if script := buildHerdrAppFocusScript(herdrAppTerminalID(), herdrAppCLIPath()); script != "" {
+			return script, true
+		}
+	}
+	return "", false
+}
+
 // buildFocusScript returns the shell command for -execute in terminal-notifier.
 // For Warp: opens WARP_FOCUS_URL so Warp raises the originating window/tab/pane.
 // For Ghostty: uses AXDocument attribute (OSC 7 CWD) via Accessibility API,
@@ -21,31 +57,8 @@ func buildFocusScript(bundleID, cwd string) string {
 }
 
 func buildFocusScriptWithOptions(bundleID, cwd, ghosttyTerminalID, sessionID string) string {
-	// A bb thread lives in the bb app, not in a terminal: open the thread.
-	if bbEnvironmentActive() {
-		return buildBBFocusScript(bbThreadID(), bbCLIPath(), os.Getenv("PATH"), os.Getenv(bbServerURLEnv), os.Getenv(bbHostDaemonPortEnv))
-	}
-
-	// Herdr hides the host terminal from panes, so none of the bundle-ID paths
-	// below can identify it. Let Herdr itself switch to the originating pane and
-	// raise the host terminal first. The pane is resolved from sessionID when
-	// possible, so a stale inherited pane id (opencode's long-lived `serve`
-	// daemon) cannot misdirect the click.
-	if herdrEnvironmentActive() {
-		paneID := herdrPaneID()
-		if resolved := herdrPaneIDForSessionQuery(sessionID); resolved != "" {
-			paneID = resolved
-		}
-		if script := buildHerdrFocusScript(herdrHostTerminalBundleID(), paneID, herdrBinaryPath(), herdrSocketPath()); script != "" {
-			return script
-		}
-	}
-
-	// The Herdr app's window shows many terminals; let it switch to this one.
-	if herdrAppEnvironmentActive() {
-		if script := buildHerdrAppFocusScript(herdrAppTerminalID(), herdrAppCLIPath()); script != "" {
-			return script
-		}
+	if script, owned := managedTopologyFocusScript(sessionID); owned {
+		return script
 	}
 
 	if isIterm2BundleID(bundleID) {

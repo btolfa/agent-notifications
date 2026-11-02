@@ -3,6 +3,7 @@ package notifier
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -117,10 +118,24 @@ func parseHerdrFocusedPane(output []byte) (herdrPaneIdentity, error) {
 // records as agent_session.value) is authoritative; the inherited pane id is
 // only a fallback for panes whose agent session Herdr could not determine.
 func herdrFocusedPaneMatches(focused herdrPaneIdentity, paneID, sessionID string) bool {
-	if sessionID != "" && focused.AgentSession != "" && focused.AgentSession == sessionID {
+	if herdrAgentSessionMatches(focused.AgentSession, sessionID) {
 		return true
 	}
 	return paneID != "" && focused.PaneID == paneID
+}
+
+// herdrAgentSessionMatches reports whether the agent session Herdr recorded for
+// a pane is sessionID. Most agents report a bare id; Herdr's pi integration
+// reports the session file path instead, named "<timestamp>_<id>.jsonl".
+func herdrAgentSessionMatches(recorded, sessionID string) bool {
+	if recorded == "" || sessionID == "" {
+		return false
+	}
+	if recorded == sessionID {
+		return true
+	}
+	base := strings.TrimSuffix(filepath.Base(recorded), ".jsonl")
+	return base != recorded && strings.HasSuffix(base, "_"+sessionID)
 }
 
 // parseHerdrPaneIDForSession finds the pane id Herdr associates with sessionID
@@ -135,7 +150,7 @@ func parseHerdrPaneIDForSession(output []byte, sessionID string) (string, error)
 		return "", err
 	}
 	for _, pane := range resp.Result.Panes {
-		if pane.AgentSession.Value == sessionID {
+		if herdrAgentSessionMatches(pane.AgentSession.Value, sessionID) {
 			return pane.PaneID, nil
 		}
 	}
