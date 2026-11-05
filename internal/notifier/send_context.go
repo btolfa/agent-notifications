@@ -19,6 +19,9 @@ var ErrDesktopSuppressed = notification.ErrSuppressed
 
 var runContextSound = commandrun.Run
 
+// contextTerminalFocused is a seam so tests can stub the focus probe.
+var contextTerminalFocused = terminalHasFocusContext
+
 // SendDesktopContext uses the existing presentation, focus scripts, daemon,
 // native helper and configured sound. It adds one caller-owned budget and does
 // not fall back after a possible native handoff. Nil means hook handoff only,
@@ -36,7 +39,13 @@ func (n *Notifier) SendDesktopContext(ctx context.Context, status analyzer.Statu
 	if !n.cfg.IsStatusDesktopEnabled(string(status)) {
 		return ErrDesktopSuppressed
 	}
+	onlyUnfocused := n.cfg.ShouldNotifyOnlyWhenUnfocused()
 	if delay := n.cfg.GetNotifyDelaySeconds(); delay > 0 {
+		// Focused when the turn ends means the user has seen the result:
+		// looking away during the delay must not bring a banner.
+		if onlyUnfocused && contextTerminalFocused(ctx, sessionID, cwd) {
+			return ErrDesktopSuppressed
+		}
 		timer := time.NewTimer(time.Duration(delay) * time.Second)
 		defer timer.Stop()
 		select {
@@ -45,7 +54,7 @@ func (n *Notifier) SendDesktopContext(ctx context.Context, status analyzer.Statu
 		case <-timer.C:
 		}
 	}
-	if n.cfg.ShouldNotifyOnlyWhenUnfocused() && terminalHasFocusContext(ctx, sessionID, cwd) {
+	if onlyUnfocused && contextTerminalFocused(ctx, sessionID, cwd) {
 		return ErrDesktopSuppressed
 	}
 	if err := ctx.Err(); err != nil {

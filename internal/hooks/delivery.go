@@ -157,9 +157,9 @@ func (h *Handler) sendNotifications(status analyzer.Status, body, actions, sessi
 // maxNotifyDelaySeconds) before delivering, so a
 // quick task you are already watching can finish before any banner appears. When
 // notifyOnlyWhenUnfocused is set, the notification is dropped if the terminal
-// window has OS focus at delivery time - checked after the delay, so the two
-// options compose into "only notify once I have looked away". Both options are
-// independent and default off; webhook delivery is unaffected.
+// window has OS focus when the hook fires or at delivery time after the delay,
+// so the two options compose into "notify only if I have not seen it". Both
+// options are independent and default off; webhook delivery is unaffected.
 //
 // When respectDoNotDisturb is not "off", the desktop's Do Not Disturb state is
 // checked at delivery time: "silent" delivers the banner without the plugin's
@@ -172,6 +172,7 @@ func (h *Handler) sendNotifications(status analyzer.Status, body, actions, sessi
 //
 // Webhook delivery is unaffected by any of these options.
 func (h *Handler) sendDesktopNotification(status analyzer.Status, message, sessionID, cwd string, opts ...notifier.SendOption) bool {
+	onlyUnfocused := h.cfg.ShouldNotifyOnlyWhenUnfocused()
 	delay := h.cfg.GetNotifyDelaySeconds()
 	if delay > maxNotifyDelaySeconds {
 		logging.Warn("notifyDelaySeconds=%d exceeds the configured delay cap; clamping to %ds", delay, maxNotifyDelaySeconds)
@@ -187,6 +188,12 @@ func (h *Handler) sendDesktopNotification(status analyzer.Status, message, sessi
 		}
 	}
 	if delay > 0 {
+		// Focused when the hook fires means the user has seen the result:
+		// looking away during the delay must not bring a banner.
+		if onlyUnfocused && isTerminalFocused(sessionID, cwd) {
+			logging.Debug("Desktop notification suppressed: terminal window had focus when the hook fired")
+			return false
+		}
 		logging.Debug("Delaying desktop notification by %ds", delay)
 		sleepFunc(time.Duration(delay) * time.Second)
 	}
@@ -197,7 +204,7 @@ func (h *Handler) sendDesktopNotification(status analyzer.Status, message, sessi
 		return false
 	}
 
-	if h.cfg.ShouldNotifyOnlyWhenUnfocused() && isTerminalFocused(sessionID, cwd) {
+	if onlyUnfocused && isTerminalFocused(sessionID, cwd) {
 		logging.Debug("Desktop notification suppressed: terminal window has focus")
 		return false
 	}

@@ -115,8 +115,33 @@ func TestSendDesktopNotification_NoDelayWhenZero(t *testing.T) {
 	assert.True(t, mockNotif.wasCalled())
 }
 
+func TestSendDesktopNotification_FocusedBeforeDelaySuppressesWithoutWaiting(t *testing.T) {
+	// The user is looking at the session when it finishes: they have seen it, so
+	// looking away during the grace period must not bring a banner.
+	on := true
+	delay := 5
+	handler, mockNotif, _ := newTestHandler(t, focusNotifyConfig(&on, &delay))
+
+	restoreSleep := sleepFunc
+	sleepCalled := false
+	sleepFunc = func(time.Duration) { sleepCalled = true }
+	defer func() { sleepFunc = restoreSleep }()
+
+	restoreFocus := isTerminalFocused
+	checks := 0
+	isTerminalFocused = func(_, _ string) bool { checks++; return checks == 1 }
+	defer func() { isTerminalFocused = restoreFocus }()
+
+	delivered := handler.sendDesktopNotification(analyzer.StatusTaskComplete, "[s folder] done", "sess", "/cwd")
+
+	assert.False(t, sleepCalled, "a session seen at completion must not wait out the delay")
+	assert.Equal(t, 1, checks)
+	assert.False(t, delivered)
+	assert.False(t, mockNotif.wasCalled(), "notification suppressed: focused when the hook fired")
+}
+
 func TestSendDesktopNotification_DelayThenSuppressedOnFocus(t *testing.T) {
-	// Combined behavior: wait, then suppress because the terminal regained focus.
+	// Unfocused when the hook fires, focus regained during the delay: suppressed.
 	on := true
 	delay := 5
 	handler, mockNotif, _ := newTestHandler(t, focusNotifyConfig(&on, &delay))
@@ -127,14 +152,37 @@ func TestSendDesktopNotification_DelayThenSuppressedOnFocus(t *testing.T) {
 	defer func() { sleepFunc = restoreSleep }()
 
 	restoreFocus := isTerminalFocused
-	isTerminalFocused = func(_, _ string) bool { return true }
+	checks := 0
+	isTerminalFocused = func(_, _ string) bool { checks++; return checks == 2 }
 	defer func() { isTerminalFocused = restoreFocus }()
 
 	delivered := handler.sendDesktopNotification(analyzer.StatusTaskComplete, "[s folder] done", "sess", "/cwd")
 
-	assert.Equal(t, 5*time.Second, slept, "delay still runs before the focus re-check")
+	assert.Equal(t, 5*time.Second, slept, "delay runs before the focus re-check")
+	assert.Equal(t, 2, checks)
 	assert.False(t, delivered, "suppressed notification should not be recorded as delivered")
 	assert.False(t, mockNotif.wasCalled(), "notification suppressed after delay because terminal is focused")
+}
+
+func TestSendDesktopNotification_DelayDeliveredWhenUnfocusedThroughout(t *testing.T) {
+	on := true
+	delay := 5
+	handler, mockNotif, _ := newTestHandler(t, focusNotifyConfig(&on, &delay))
+
+	restoreSleep := sleepFunc
+	sleepFunc = func(time.Duration) {}
+	defer func() { sleepFunc = restoreSleep }()
+
+	restoreFocus := isTerminalFocused
+	checks := 0
+	isTerminalFocused = func(_, _ string) bool { checks++; return false }
+	defer func() { isTerminalFocused = restoreFocus }()
+
+	delivered := handler.sendDesktopNotification(analyzer.StatusTaskComplete, "[s folder] done", "sess", "/cwd")
+
+	assert.Equal(t, 2, checks, "focus is checked before and after the delay")
+	assert.True(t, delivered)
+	assert.True(t, mockNotif.wasCalled())
 }
 
 func TestHandleHook_FocusSuppressionDoesNotRecordLastNotificationOrCooldownQuestion(t *testing.T) {

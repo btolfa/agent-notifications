@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - OpenCode: on a heavily loaded machine the clock check made at event time could take longer than its bound, which disabled notifications for the rest of the session. It is now measured up to three times within the same deadline; a mismatching clock reading, or a third reading that is still too slow, still disables them as before.
 
 ### Fixed
+- `notifyOnlyWhenUnfocused` with `notifyDelaySeconds` no longer brings a late banner for a result you already saw. Focus was checked only after the wait, so reading the finished turn and then switching to another app during the delay still produced a notification. Focus is now also checked when the turn ends: focused means seen, and the notification is dropped without waiting. Applies to the hook path and the Pi path.
 - macOS Herdr focus detection and click-to-focus no longer break when the host process holds a stale `HERDR_PANE_ID`. opencode's long-lived shared `serve` daemon can start in a pane that is later closed; `herdr pane current --current` then fails with `pane_not_found`, `notifyOnlyWhenUnfocused` silently stopped suppressing, and a click targeted the dead pane. The focused pane is now matched to the notification session through the agent session id Herdr reports for it (`herdr pane list`), and click-to-focus resolves the session's live pane the same way; the inherited pane id is only a fallback.
 
 ## [1.51.4] - 2026-11-10

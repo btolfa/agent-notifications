@@ -37,6 +37,29 @@ func TestSendDesktopContextPolicyAndDeadline(t *testing.T) {
 	}
 }
 
+func TestSendDesktopContextFocusedBeforeDelaySuppressesWithoutWaiting(t *testing.T) {
+	previous := contextTerminalFocused
+	t.Cleanup(func() { contextTerminalFocused = previous })
+	checks := 0
+	contextTerminalFocused = func(context.Context, string, string) bool { checks++; return true }
+
+	cfg := config.DefaultConfig()
+	cfg.Notifications.Desktop.Enabled = true
+	on := true
+	cfg.Notifications.NotifyOnlyWhenUnfocused = &on
+	delay := 10
+	cfg.Notifications.NotifyDelaySeconds = &delay
+
+	started := time.Now()
+	err := New(cfg).SendDesktopContext(context.Background(), analyzer.StatusTaskComplete, "fixed", "session", t.TempDir())
+	if !errors.Is(err, ErrDesktopSuppressed) {
+		t.Fatalf("err=%v, want suppressed", err)
+	}
+	if checks != 1 || time.Since(started) > time.Second {
+		t.Fatalf("checks=%d elapsed=%v: a session seen at completion must not wait out the delay", checks, time.Since(started))
+	}
+}
+
 func TestContextSoundHonorsConfiguredCueAndSilence(t *testing.T) {
 	previous := runContextSound
 	t.Cleanup(func() { runContextSound = previous })
