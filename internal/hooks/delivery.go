@@ -25,6 +25,7 @@ const maxNotifyDelaySeconds = 25
 // Test seams for the focus-aware / delayed desktop notification path.
 var (
 	isTerminalFocused = notifier.IsTerminalFocused
+	bbThreadAllows    = notifier.BBThreadAllows
 	isDoNotDisturb    = notifier.IsDoNotDisturb
 	isDisplayAsleep   = notifier.IsDisplayAsleep
 	sleepFunc         = time.Sleep
@@ -172,6 +173,10 @@ func (h *Handler) sendNotifications(status analyzer.Status, body, actions, sessi
 //
 // Webhook delivery is unaffected by any of these options.
 func (h *Handler) sendDesktopNotification(status analyzer.Status, message, sessionID, cwd string, opts ...notifier.SendOption) bool {
+	if !bbThreadAllows(status) {
+		logging.Debug("Desktop notification suppressed: bb thread notification level")
+		return false
+	}
 	onlyUnfocused := h.cfg.ShouldNotifyOnlyWhenUnfocused()
 	delay := h.cfg.GetNotifyDelaySeconds()
 	if delay > maxNotifyDelaySeconds {

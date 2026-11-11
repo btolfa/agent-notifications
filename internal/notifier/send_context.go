@@ -36,7 +36,7 @@ func (n *Notifier) SendDesktopContext(ctx context.Context, status analyzer.Statu
 	if n == nil || n.cfg == nil {
 		return errors.New("invalid_config")
 	}
-	if !n.cfg.IsStatusDesktopEnabled(string(status)) {
+	if !n.cfg.IsStatusDesktopEnabled(string(status)) || !BBThreadAllows(status) {
 		return ErrDesktopSuppressed
 	}
 	onlyUnfocused := n.cfg.ShouldNotifyOnlyWhenUnfocused()

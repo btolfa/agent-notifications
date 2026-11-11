@@ -20,6 +20,10 @@ func TestMain(m *testing.M) {
 		}
 	}
 	_ = os.Unsetenv("AGENT_NOTIFICATIONS_CONFIG")
+	// A host bb thread must not leak into hook tests: its level query would
+	// spawn the real bb CLI.
+	_ = os.Unsetenv("BB_THREAD_ID")
+	_ = os.Unsetenv("BB_CLI")
 	code := m.Run()
 	_ = os.RemoveAll(root)
 	os.Exit(code)

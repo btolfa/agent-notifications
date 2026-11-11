@@ -484,3 +484,18 @@ func TestClaudeStopDelayedDesktopDifferentUserTurnIsIndependent(t *testing.T) {
 		t.Fatalf("distinct user turn suppressed despite separate marker: count=%d", count)
 	}
 }
+
+func TestSendDesktopNotification_SuppressedByBBThreadLevel(t *testing.T) {
+	handler, mockNotif, _ := newTestHandler(t, focusNotifyConfig(nil, nil))
+
+	restore := bbThreadAllows
+	var got analyzer.Status
+	bbThreadAllows = func(status analyzer.Status) bool { got = status; return false }
+	defer func() { bbThreadAllows = restore }()
+
+	delivered := handler.sendDesktopNotification(analyzer.StatusTaskComplete, "[s folder] done", "sess", "/cwd")
+
+	assert.False(t, delivered)
+	assert.False(t, mockNotif.wasCalled(), "bb thread level must gate the banner")
+	assert.Equal(t, analyzer.StatusTaskComplete, got)
+}
