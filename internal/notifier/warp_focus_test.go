@@ -21,6 +21,7 @@ var (
 	hostBBCLI      string
 
 	hostHerdrAppTerminalID string
+	hostRexBlock           string
 )
 
 func TestMain(m *testing.M) {
@@ -48,6 +49,9 @@ func TestMain(m *testing.M) {
 	// And for a herdr-core terminal shown in the Herdr app.
 	hostHerdrAppTerminalID = os.Getenv(herdrAppTerminalIDEnv)
 	_ = os.Unsetenv(herdrAppTerminalIDEnv)
+	// And for a Rex block.
+	hostRexBlock = os.Getenv(rexBlockEnv)
+	_ = os.Unsetenv(rexBlockEnv)
 	os.Exit(m.Run())
 }
 

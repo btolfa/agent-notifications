@@ -34,6 +34,7 @@ Quick reference for **legacy Claude/Codex/Pi terminal routes** before the platfo
 | <img src="assets/terminals/generic-terminal.svg" width="16" height="16" alt=""/> **bb** | ✅ Thread (`bb thread open`) | ❌ | ❌ | Raises the bb desktop app, then opens the originating thread. Focus-aware needs the [bb plugin](#bb) |
 | <img src="assets/terminals/generic-terminal.svg" width="16" height="16" alt=""/> **Herdr** | ✅ Pane (`herdr agent focus`) | ❌ | ❌ | Raises the terminal hosting the Herdr client, then focuses the originating pane |
 | <img src="assets/terminals/generic-terminal.svg" width="16" height="16" alt=""/> **Herdr app** | ✅ Pane (`herdr-app do agent.focus`) | ❌ | ❌ | Raises the Herdr app, then shows the originating terminal. See [Herdr app](#herdr-app) |
+| <img src="assets/terminals/generic-terminal.svg" width="16" height="16" alt=""/> **Rex** | ✅ Block (`rex block focus`) | ❌ | ❌ | Raises Rex, then focuses the originating block and its window. See [Rex](#rex) |
 | <img src="assets/terminals/zellij.svg" width="16" height="16" alt=""/> **zellij** | ✅ Tab | ✅ Pane (exact, via `$ZELLIJ_PANE_ID`) | ❌ | See [Multiplexers](#multiplexers) for `zellijFocus` tuning |
 | Any other app | ✅ Window, via custom `terminalBundleId` | Fallback by name | ✅ Window | |
 
@@ -102,6 +103,7 @@ Auto-detects your terminal via `TERM_PROGRAM` / `__CFBundleIdentifier`. The inst
 | bb | Opens the originating thread via `bb thread open`, after raising the bb desktop app |
 | Herdr | Exact pane focus via `herdr agent focus`, after raising the terminal hosting the Herdr client |
 | Herdr app | Exact pane focus via `herdr-app do agent.focus`, after raising the Herdr app |
+| Rex | Exact block focus via `rex block focus`, after raising Rex |
 | VS Code / Insiders / Cursor | AXTitle via focus-window subcommand |
 | iTerm2 | Exact tab/pane targeting via iTerm2 Python API when available, otherwise app-level iTerm activation |
 | Warp | Exact window/tab/pane via `WARP_FOCUS_URL` (`open warp://session/<uuid>`) when the hook ran inside Warp, with AXTitle `focus-window` fallback on older Warp. Cursor/VS Code launched from Warp keep editor focus. |
@@ -142,6 +144,15 @@ The [Herdr](https://herdr.dev) desktop app (`Herdr.app`, CLI `herdr-app`) shows 
 - asks the window which pane has focus (`herdr-app status`) and whether that pane shows this terminal (`herdr-app ls`).
 
 Click-to-focus raises the Herdr app, then runs `herdr-app do agent.focus --terminal <t>`, which switches to the terminal's space, tab and pane. `herdr-app` must be on the hook's `PATH` (the app installs it in `~/.local/bin`); without it, or when the window does not answer within two seconds, the notification is shown and a click only raises the app. This needs no Accessibility or Screen Recording permission.
+
+### Rex
+
+Rex (`Rex.app`, CLI `rex`) runs terminals as blocks and shows a session's windows as tabs of one app window. Blocks export `$REX_BLOCK`, `$REX_SERVER` and `$REX_BIN_DIR`. When a hook runs in a block, the plugin:
+
+- checks that Rex (`com.superlogical.rex`) is the frontmost app;
+- finds the block's session (`rex block inspect`) and checks that the session's active window has this block focused (`rex api call session.view`).
+
+Click-to-focus raises Rex, then runs `rex block focus <block>` against the block's server, which switches to its window and block. The CLI is `$REX_BIN_DIR/rex`; every call passes `--autostart=false` so a hook never starts a server. When the server does not answer within two seconds, the notification is shown. With several Rex app windows open, focus is judged by the session's active window only. This needs no Accessibility or Screen Recording permission.
 
 ### Permissions
 

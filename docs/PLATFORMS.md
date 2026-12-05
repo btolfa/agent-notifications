@@ -31,6 +31,7 @@ Clicking an eligible notification can activate the originating terminal window o
 | bb | Opens the originating thread via `bb thread open`, after raising the bb desktop app |
 | Herdr | Exact pane focus via `herdr agent focus`, after raising the terminal hosting the Herdr client |
 | Herdr app | Exact pane focus via `herdr-app do agent.focus`, after raising the Herdr app |
+| Rex | Exact block focus via `rex block focus`, after raising Rex |
 | VS Code / Insiders / Cursor | AXTitle (focus-window subcommand) |
 | iTerm2 | Exact tab/pane targeting via iTerm2 Python API when available, otherwise app-level iTerm activation |
 | Warp | Exact window/tab/pane via `WARP_FOCUS_URL` (`warp://session/<uuid>`), AXTitle fallback on older Warp |

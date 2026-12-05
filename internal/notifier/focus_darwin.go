@@ -23,8 +23,8 @@ var (
 )
 
 // managedTopologyHasFocus answers focus inside environments that own their
-// topology and hide the host terminal's identity: bb threads, Herdr panes and
-// the Herdr app. owned is false outside them, leaving the bundle-identity
+// topology and hide the host terminal's identity: bb threads, Herdr panes, the
+// Herdr app and Rex. owned is false outside them, leaving the bundle-identity
 // heuristics to the caller. The hook path and the context path (Pi) share it.
 func managedTopologyHasFocus(sessionID, cwd string) (focused, owned bool) {
 	// A bb thread is focused per thread inside the bb client, not per app; bb
@@ -44,6 +44,11 @@ func managedTopologyHasFocus(sessionID, cwd string) (focused, owned bool) {
 	// focus says nothing about which one the user is looking at.
 	if herdrAppEnvironmentActive() {
 		return herdrAppTerminalHasFocus(), true
+	}
+
+	// Rex shows a session's windows as tabs of one app window.
+	if rexEnvironmentActive() {
+		return rexBlockHasFocus(), true
 	}
 	return false, false
 }

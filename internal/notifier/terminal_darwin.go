@@ -24,6 +24,7 @@ var terminalBundleIDMap = map[string]string{
 	"Alacritty":      "org.alacritty",
 	"Hyper":          "co.zeit.hyper",
 	"vscode":         "com.microsoft.VSCode",
+	"rex":            "com.superlogical.rex",
 }
 
 // GetTerminalBundleID determines the bundle ID of the current terminal.

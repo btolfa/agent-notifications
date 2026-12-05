@@ -8,8 +8,8 @@ import (
 )
 
 // managedTopologyFocusScript returns the click action for environments that
-// own their topology: bb threads, Herdr panes and the Herdr app. owned is false
-// outside them, or when no action can be built there (no bb or Herdr CLI),
+// own their topology: bb threads, Herdr panes, the Herdr app and Rex. owned is
+// false outside them, or when no action can be built there (no bb, Herdr or Rex CLI),
 // leaving the bundle-ID paths to the caller. The hook path and the context path (Pi) share it.
 func managedTopologyFocusScript(sessionID string) (script string, owned bool) {
 	// A bb thread lives in the bb app, not in a terminal: open the thread.
@@ -37,6 +37,13 @@ func managedTopologyFocusScript(sessionID string) (script string, owned bool) {
 	// The Herdr app's window shows many terminals; let it switch to this one.
 	if herdrAppEnvironmentActive() {
 		if script := buildHerdrAppFocusScript(herdrAppTerminalID(), herdrAppCLIPath()); script != "" {
+			return script, true
+		}
+	}
+
+	// Rex shows many blocks in one app window; let it switch to this one.
+	if rexEnvironmentActive() {
+		if script := buildRexFocusScript(rexBlockID(), rexCLIPath(), os.Getenv(rexServerEnv)); script != "" {
 			return script, true
 		}
 	}

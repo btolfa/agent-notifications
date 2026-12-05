@@ -20,6 +20,7 @@ func isolateTopologyEnv(t *testing.T) {
 	for _, key := range []string{
 		bbThreadIDEnv, bbCLIEnv, bbServerURLEnv, bbHostDaemonPortEnv,
 		herdrEnvVar, herdrPaneIDEnv, herdrBinPathEnv, herdrSocketPathEnv, herdrAppTerminalIDEnv,
+		rexBlockEnv, rexBinDirEnv, rexServerEnv,
 		"__CFBundleIdentifier", "TERM_PROGRAM", "TMUX", "TMUX_PANE", "ZELLIJ", "ZELLIJ_SESSION_NAME",
 		"WEZTERM_PANE", "KITTY_WINDOW_ID", "SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY",
 	} {
