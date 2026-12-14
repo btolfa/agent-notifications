@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.51.7] - 2026-12-14
+
 ### Added
 - Windows: retained desktop callback generations and the installed cold-callback proof. The route stays disabled (`windowscallback.Qualified` is false) until the installed shipping callback evidence is accepted, so setup refuses the Windows local route and navigation status reports `unsupported_platform`.
 - macOS: click-to-focus and `notifyOnlyWhenUnfocused` work inside [Herdr](https://herdr.dev) panes. The plugin identifies the terminal hosting the Herdr client, checks whether the session's pane is the focused one, raises that terminal on click, then runs `herdr agent focus <pane>` to switch to the exact pane. No Accessibility or Screen Recording permission is needed.
